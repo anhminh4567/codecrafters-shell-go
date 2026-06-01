@@ -4,24 +4,26 @@ import (
 	"bufio"
 	"fmt"
 	"os"
+	"strings"
 )
 
 // Ensures gofmt doesn't remove the "fmt" import in stage 1 (feel free to remove this!)
 var _ = fmt.Print
 
 const CommandNotFound = ": command not found"
+const ExitCommand = "exit"
 
 func main() {
-	// TODO: Uncomment the code below to pass the first stage
-	var notBreak = true
-	for notBreak {
+	for {
 		fmt.Print("$ ")
 		input, err := bufio.NewReader(os.Stdin).ReadString('\n')
+		input = input[:len(input)-1]
 		if err != nil {
 			panic(err)
 		}
-		fmt.Println(input[:len(input)-1] + CommandNotFound)
-
+		if strings.EqualFold(input, ExitCommand) {
+			os.Exit(0)
+		}
+		fmt.Println(input + CommandNotFound)
 	}
-
 }

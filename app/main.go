@@ -94,7 +94,7 @@ func isCommandPathExe(path string, command string) (bool, string) {
 					return true, path + PathSeparator + entry.Name()
 				}
 			} else {
-				if strings.HasPrefix(entry.Name(), command) {
+				if entry.Name() == command {
 					return true, path + PathSeparator + entry.Name()
 				}
 			}

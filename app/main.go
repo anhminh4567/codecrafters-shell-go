@@ -13,11 +13,15 @@ const CommandNotFound = ": command not found"
 
 func main() {
 	// TODO: Uncomment the code below to pass the first stage
-	fmt.Print("$ ")
-	input, err := bufio.NewReader(os.Stdin).ReadString('\n')
-	if err != nil {
-		panic(err)
+	var notBreak = true
+	for notBreak {
+		fmt.Print("$ ")
+		input, err := bufio.NewReader(os.Stdin).ReadString('\n')
+		if err != nil {
+			panic(err)
+		}
+		fmt.Println(input[:len(input)-1] + CommandNotFound)
+
 	}
-	fmt.Print(input[:len(input)-1] + CommandNotFound)
 
 }

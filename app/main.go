@@ -12,6 +12,7 @@ var _ = fmt.Print
 
 const CommandNotFound = ": command not found"
 const ExitCommand = "exit"
+const EchoCommand = "echo "
 
 func main() {
 	for {
@@ -23,6 +24,12 @@ func main() {
 		}
 		if strings.EqualFold(input, ExitCommand) {
 			os.Exit(0)
+		}
+		// echo command
+		if strings.HasPrefix(input, EchoCommand) {
+			tobePrintedContent := input[len(EchoCommand)+1:]
+			fmt.Println(tobePrintedContent)
+			continue
 		}
 		fmt.Println(input + CommandNotFound)
 	}

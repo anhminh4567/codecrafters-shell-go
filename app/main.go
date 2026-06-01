@@ -22,8 +22,9 @@ const EchoCommand = "echo"
 const TypeCommand = "type"
 const SPACE = " "
 const (
-	PATH         = "PATH"
-	PathSplitter = os.PathListSeparator
+	PATH          = "PATH"
+	PathSplitter  = os.PathListSeparator
+	PathSeparator = string(os.PathSeparator)
 )
 
 var WindowsExecExts = []string{".exe", ".cmd", ".bat"}
@@ -70,18 +71,19 @@ func main() {
 func checkCommandExist(command string) (string, error) {
 	paths := getSplitPath()
 	for _, path := range paths {
-		if isCommandPathExe(path, command) {
-			return path, nil
+		exist, absPath := isCommandPathExe(path, command)
+		if exist {
+			return absPath, nil
 		}
 	}
 	return "", errors.New("command not exist on path")
 }
 
-func isCommandPathExe(path string, command string) bool {
+func isCommandPathExe(path string, command string) (bool, string) {
 	entries, err := os.ReadDir(path)
 	if err != nil {
 		//fmt.Println("skip due to not being able to open dir, can be stale path: " + path)
-		return false
+		return false, ""
 	}
 	for _, entry := range entries {
 		if !entry.IsDir() {
@@ -89,16 +91,16 @@ func isCommandPathExe(path string, command string) bool {
 				ext := filepath.Ext(entry.Name()) // includes the dot: ".exe"
 				nameWithoutExt := strings.TrimSuffix(entry.Name(), ext)
 				if strings.EqualFold(nameWithoutExt, command) && slices.Contains(WindowsExecExts, strings.ToLower(ext)) {
-					return true
+					return true, path + PathSeparator + entry.Name()
 				}
 			} else {
 				if strings.HasPrefix(entry.Name(), command) {
-					return true
+					return true, path + PathSeparator + entry.Name()
 				}
 			}
 		}
 	}
-	return false
+	return false, ""
 }
 func getSplitPath() []string {
 	return slices.DeleteFunc(strings.Split(os.Getenv(PATH), string(PathSplitter)), removeEmptyEntry)

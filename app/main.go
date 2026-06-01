@@ -18,6 +18,6 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
-	fmt.Print(input + CommandNotFound)
+	fmt.Print(input[:len(input)-1] + CommandNotFound)
 
 }

@@ -13,6 +13,7 @@ var _ = fmt.Print
 
 const MessageCommandNotFound = ": command not found"
 const MessageIsBuiltInShellType = " is a shell builtin"
+const MessageNotIsBuiltInShellType = ": not found"
 const ExitCommand = "exit"
 const EchoCommand = "echo"
 const TypeCommand = "type"
@@ -43,8 +44,10 @@ func main() {
 			isBuiltIn := slices.Contains(BuiltInCommands, input)
 			if isBuiltIn {
 				fmt.Println(input + MessageIsBuiltInShellType)
-				continue
+			} else {
+				fmt.Println(input + MessageNotIsBuiltInShellType)
 			}
+			continue
 		}
 		fmt.Println(input + MessageCommandNotFound)
 	}

@@ -27,7 +27,7 @@ func main() {
 		}
 		// echo command
 		if strings.HasPrefix(input, EchoCommand) {
-			tobePrintedContent := input[len(EchoCommand)+1:]
+			tobePrintedContent := input[len(EchoCommand):]
 			fmt.Println(tobePrintedContent)
 			continue
 		}

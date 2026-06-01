@@ -88,12 +88,19 @@ func isCommandPathExe(path string, command string) (bool, string) {
 	for _, entry := range entries {
 		if !entry.IsDir() {
 			if runtime.GOOS == "windows" {
+				// this for window, fuk window
 				ext := filepath.Ext(entry.Name()) // includes the dot: ".exe"
 				nameWithoutExt := strings.TrimSuffix(entry.Name(), ext)
 				if strings.EqualFold(nameWithoutExt, command) && slices.Contains(WindowsExecExts, strings.ToLower(ext)) {
 					return true, path + PathSeparator + entry.Name()
 				}
 			} else {
+				// this for submission
+				fileInfo, _ := entry.Info()
+				isAllowExecute := fileInfo.Mode().Perm()&0111 != 0
+				if isAllowExecute == false {
+					return false, ""
+				}
 				if entry.Name() == command {
 					return true, path + PathSeparator + entry.Name()
 				}

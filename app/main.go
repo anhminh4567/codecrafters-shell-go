@@ -2,8 +2,11 @@ package main
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 )
@@ -18,11 +21,18 @@ const ExitCommand = "exit"
 const EchoCommand = "echo"
 const TypeCommand = "type"
 const SPACE = " "
+const (
+	PATH         = "PATH"
+	PathSplitter = os.PathListSeparator
+)
+
+var WindowsExecExts = []string{".exe", ".cmd", ".bat"}
 
 var BuiltInCommands = []string{ExitCommand, EchoCommand, TypeCommand}
 
 func main() {
-	for {
+	isNotBreak := true
+	for isNotBreak {
 		fmt.Print("$ ")
 		input, err := bufio.NewReader(os.Stdin).ReadString('\n')
 		input = input[:len(input)-1]
@@ -44,11 +54,55 @@ func main() {
 			isBuiltIn := slices.Contains(BuiltInCommands, input)
 			if isBuiltIn {
 				fmt.Println(input + MessageIsBuiltInShellType)
-			} else {
+				continue
+			}
+			path, err := checkCommandExist(input)
+			if err != nil {
 				fmt.Println(input + MessageNotIsBuiltInShellType)
+			} else {
+				fmt.Println(input + " is " + path)
 			}
 			continue
 		}
 		fmt.Println(input + MessageCommandNotFound)
 	}
+}
+func checkCommandExist(command string) (string, error) {
+	paths := getSplitPath()
+	for _, path := range paths {
+		if isCommandPathExe(path, command) {
+			return path, nil
+		}
+	}
+	return "", errors.New("command not exist on path")
+}
+
+func isCommandPathExe(path string, command string) bool {
+	entries, err := os.ReadDir(path)
+	if err != nil {
+		//fmt.Println("skip due to not being able to open dir, can be stale path: " + path)
+		return false
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			if runtime.GOOS == "windows" {
+				ext := filepath.Ext(entry.Name()) // includes the dot: ".exe"
+				nameWithoutExt := strings.TrimSuffix(entry.Name(), ext)
+				if strings.EqualFold(nameWithoutExt, command) && slices.Contains(WindowsExecExts, strings.ToLower(ext)) {
+					return true
+				}
+			} else {
+				if strings.HasPrefix(entry.Name(), command) {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+func getSplitPath() []string {
+	return slices.DeleteFunc(strings.Split(os.Getenv(PATH), string(PathSplitter)), removeEmptyEntry)
+}
+func removeEmptyEntry(s string) bool {
+	return s == ""
 }

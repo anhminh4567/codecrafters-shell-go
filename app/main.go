@@ -60,14 +60,14 @@ func main() {
 			isBuiltIn := slices.Contains(BuiltInCommands, tobeCheckCommand)
 			if isBuiltIn {
 				fmt.Println(tobeCheckCommand + MessageIsBuiltInShellType)
-			} else if path, _ := exec.LookPath(tobeCheckCommand); path != "" {
+			} else if path, err := exec.LookPath(tobeCheckCommand); err != nil {
 				fmt.Println(tobeCheckCommand + MessageNotIsBuiltInShellType)
 			} else {
 				fmt.Println(tobeCheckCommand + " is " + path)
 			}
 			continue
 		}
-		if _, lookupErr := exec.LookPath(command); lookupErr == nil {
+		if _, err := exec.LookPath(command); err == nil {
 			cmd := exec.Command(command, args...)
 			cmd.Stdout = os.Stdout
 			cmd.Stderr = os.Stderr

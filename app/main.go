@@ -28,7 +28,7 @@ const (
 
 var WindowsExecExts = []string{".exe", ".cmd", ".bat"}
 
-var BuiltInCommands = []string{ExitCommand, EchoCommand, TypeCommand}
+var BuiltInCommands = []string{ExitCommand, EchoCommand, TypeCommand, PwdCommand}
 
 func main() {
 	isNotBreak := true

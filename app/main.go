@@ -67,14 +67,11 @@ func main() {
 			}
 			continue
 		}
-		if _, err := exec.LookPath(command); err != nil {
+		if _, lookupErr := exec.LookPath(command); lookupErr == nil {
 			cmd := exec.Command(command, args...)
 			cmd.Stdout = os.Stdout
 			cmd.Stderr = os.Stderr
-			err = cmd.Run()
-			if err != nil {
-				panic(err)
-			}
+			_ = cmd.Run()
 		}
 		fmt.Println(command + MessageCommandNotFound)
 	}

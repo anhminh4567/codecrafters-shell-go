@@ -2,11 +2,9 @@ package main
 
 import (
 	"bufio"
-	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
-	"runtime"
+	"os/exec"
 	"slices"
 	"strings"
 )
@@ -40,78 +38,93 @@ func main() {
 		if err != nil {
 			panic(err)
 		}
-		if strings.EqualFold(input, ExitCommand) {
+		tokens := strings.Split(input, SPACE)
+		// setup command & token
+		command := tokens[0]
+		var args []string
+		if len(tokens) > 1 {
+			args = tokens[1:]
+		}
+		if strings.EqualFold(command, ExitCommand) {
 			os.Exit(0)
 		}
 		// echo command
-		if strings.HasPrefix(input, EchoCommand+SPACE) {
+		if strings.HasPrefix(command, EchoCommand) {
 			tobePrintedContent := input[len(EchoCommand)+1:]
 			fmt.Println(tobePrintedContent)
 			continue
 		}
 		// type command
-		if strings.HasPrefix(input, TypeCommand+SPACE) {
-			input = input[len(TypeCommand)+1:]
-			isBuiltIn := slices.Contains(BuiltInCommands, input)
+		if strings.HasPrefix(command, TypeCommand) {
+			tobeCheckCommand := args[0]
+			isBuiltIn := slices.Contains(BuiltInCommands, tobeCheckCommand)
 			if isBuiltIn {
-				fmt.Println(input + MessageIsBuiltInShellType)
-				continue
-			}
-			path, err := checkCommandExist(input)
-			if err != nil {
-				fmt.Println(input + MessageNotIsBuiltInShellType)
+				fmt.Println(tobeCheckCommand + MessageIsBuiltInShellType)
+			} else if path, _ := exec.LookPath(tobeCheckCommand); path != "" {
+				fmt.Println(tobeCheckCommand + MessageNotIsBuiltInShellType)
 			} else {
-				fmt.Println(input + " is " + path)
+				fmt.Println(tobeCheckCommand + " is " + path)
 			}
 			continue
 		}
-		fmt.Println(input + MessageCommandNotFound)
-	}
-}
-func checkCommandExist(command string) (string, error) {
-	paths := getSplitPath()
-	for _, path := range paths {
-		exist, absPath := isCommandPathExe(path, command)
-		if exist {
-			return absPath, nil
-		}
-	}
-	return "", errors.New("command not exist on path")
-}
-
-func isCommandPathExe(path string, command string) (bool, string) {
-	entries, err := os.ReadDir(path)
-	if err != nil {
-		//fmt.Println("skip due to not being able to open dir, can be stale path: " + path)
-		return false, ""
-	}
-	for _, entry := range entries {
-		if !entry.IsDir() {
-			if runtime.GOOS == "windows" {
-				// this for window, fuk window
-				ext := filepath.Ext(entry.Name()) // includes the dot: ".exe"
-				nameWithoutExt := strings.TrimSuffix(entry.Name(), ext)
-				if strings.EqualFold(nameWithoutExt, command) && slices.Contains(WindowsExecExts, strings.ToLower(ext)) {
-					return true, path + PathSeparator + entry.Name()
-				}
-			} else {
-				// this for submission
-				fileInfo, _ := entry.Info()
-				isAllowExecute := fileInfo.Mode().Perm()&0111 != 0
-				if isAllowExecute == false {
-					return false, ""
-				}
-				if entry.Name() == command {
-					return true, path + PathSeparator + entry.Name()
-				}
+		if _, err := exec.LookPath(command); err == nil {
+			cmd := exec.Command(command, args...)
+			cmd.Stdout = os.Stdout
+			cmd.Stderr = os.Stderr
+			err = cmd.Run()
+			if err != nil {
+				panic(err)
 			}
 		}
+		fmt.Println(command + MessageCommandNotFound)
 	}
-	return false, ""
 }
-func getSplitPath() []string {
-	return slices.DeleteFunc(strings.Split(os.Getenv(PATH), string(PathSplitter)), removeEmptyEntry)
-}
-func removeEmptyEntry(s string) bool {
-	return s == ""
-}
+
+// fun implementation shit
+//func checkCommandExist(command string) (string, error) {
+//	paths := getSplitPath()
+//	for _, path := range paths {
+//		exist, absPath := isCommandPathExe(path, command)
+//		if exist {
+//			return absPath, nil
+//		}
+//	}
+//	return "", errors.New("command not exist on path")
+//}
+//
+//func isCommandPathExe(path string, command string) (bool, string) {
+//	entries, err := os.ReadDir(path)
+//	if err != nil {
+//		//fmt.Println("skip due to not being able to open dir, can be stale path: " + path)
+//		return false, ""
+//	}
+//	for _, entry := range entries {
+//		if !entry.IsDir() {
+//			if runtime.GOOS == "windows" {
+//				// this for window, fuk window
+//				ext := filepath.Ext(entry.Name()) // includes the dot: ".exe"
+//				nameWithoutExt := strings.TrimSuffix(entry.Name(), ext)
+//				if strings.EqualFold(nameWithoutExt, command) && slices.Contains(WindowsExecExts, strings.ToLower(ext)) {
+//					return true, path + PathSeparator + entry.Name()
+//				}
+//			} else {
+//				// this for submission
+//				fileInfo, _ := entry.Info()
+//				isAllowExecute := fileInfo.Mode().Perm()&0111 != 0
+//				if isAllowExecute == false {
+//					return false, ""
+//				}
+//				if entry.Name() == command {
+//					return true, path + PathSeparator + entry.Name()
+//				}
+//			}
+//		}
+//	}
+//	return false, ""
+//}
+//func getSplitPath() []string {
+//	return slices.DeleteFunc(strings.Split(os.Getenv(PATH), string(PathSplitter)), removeEmptyEntry)
+//}
+//func removeEmptyEntry(s string) bool {
+//	return s == ""
+//}

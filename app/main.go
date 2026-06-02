@@ -72,6 +72,7 @@ func main() {
 			cmd.Stdout = os.Stdout
 			cmd.Stderr = os.Stderr
 			_ = cmd.Run()
+			continue
 		}
 		fmt.Println(command + MessageCommandNotFound)
 	}

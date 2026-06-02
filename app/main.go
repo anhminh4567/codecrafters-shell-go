@@ -18,6 +18,7 @@ const MessageNotIsBuiltInShellType = ": not found"
 const ExitCommand = "exit"
 const EchoCommand = "echo"
 const TypeCommand = "type"
+const PwdCommand = "pwd"
 const SPACE = " "
 const (
 	PATH          = "PATH"
@@ -52,6 +53,12 @@ func main() {
 		if strings.HasPrefix(command, EchoCommand) {
 			tobePrintedContent := input[len(EchoCommand)+1:]
 			fmt.Println(tobePrintedContent)
+			continue
+		}
+		// pwd command
+		if strings.HasPrefix(command, PwdCommand) {
+			wd, _ := os.Getwd()
+			fmt.Println(wd)
 			continue
 		}
 		// type command

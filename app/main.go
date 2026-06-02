@@ -15,10 +15,12 @@ var _ = fmt.Print
 const MessageCommandNotFound = ": command not found"
 const MessageIsBuiltInShellType = " is a shell builtin"
 const MessageNotIsBuiltInShellType = ": not found"
+const MessageNoSuchDirectory = ": No such file or directory"
 const ExitCommand = "exit"
 const EchoCommand = "echo"
 const TypeCommand = "type"
 const PwdCommand = "pwd"
+const CdCommand = "cd"
 const SPACE = " "
 const (
 	PATH          = "PATH"
@@ -28,7 +30,7 @@ const (
 
 var WindowsExecExts = []string{".exe", ".cmd", ".bat"}
 
-var BuiltInCommands = []string{ExitCommand, EchoCommand, TypeCommand, PwdCommand}
+var BuiltInCommands = []string{ExitCommand, EchoCommand, TypeCommand, PwdCommand, CdCommand}
 
 func main() {
 	isNotBreak := true
@@ -59,6 +61,15 @@ func main() {
 		if strings.HasPrefix(command, PwdCommand) {
 			wd, _ := os.Getwd()
 			fmt.Println(wd)
+			continue
+		}
+		// cd command
+		if strings.HasPrefix(command, CdCommand) {
+			//pathSegments := strings.Split(args[0], PathSeparator)
+			err = os.Chdir(args[0])
+			if err != nil {
+				fmt.Println(command + ": " + args[0] + MessageNoSuchDirectory)
+			}
 			continue
 		}
 		// type command

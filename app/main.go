@@ -67,7 +67,7 @@ func main() {
 			}
 			continue
 		}
-		if _, err := exec.LookPath(command); err == nil {
+		if _, err := exec.LookPath(command); err != nil {
 			cmd := exec.Command(command, args...)
 			cmd.Stdout = os.Stdout
 			cmd.Stderr = os.Stderr

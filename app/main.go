@@ -55,7 +55,7 @@ func main() {
 		}
 		// echo command
 		if strings.HasPrefix(command, EchoCommand) {
-			tobePrintedContent := input[len(EchoCommand)+1:]
+			tobePrintedContent := strings.Join(args, "")
 			fmt.Println(tobePrintedContent)
 			continue
 		}

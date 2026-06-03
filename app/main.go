@@ -110,8 +110,8 @@ func tokenizer(input string) []string {
 	if len(input) == 0 {
 		return []string{}
 	}
-	buffer := make([]rune, 32)
-	result := make([]string, 8)
+	buffer := make([]rune, 0, 32)
+	result := make([]string, 0, 8)
 	isQuoteOpen := false
 	for _, char := range []rune(input) {
 		if slices.Contains(Quotes, char) {
@@ -144,7 +144,7 @@ func tokenizer(input string) []string {
 // flushBuffer to push buffer text to result and clear it
 func flushBuffer(buffer *[]rune, result *[]string) {
 	text := string(*buffer)
-	clear(*buffer)
+	*buffer = (*buffer)[:0]
 	*result = append(*result, text)
 }
 

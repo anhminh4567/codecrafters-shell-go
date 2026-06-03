@@ -55,7 +55,7 @@ func main() {
 		}
 		// echo command
 		if strings.HasPrefix(command, EchoCommand) {
-			tobePrintedContent := strings.Join(args, "")
+			tobePrintedContent := strings.Join(args, " ")
 			fmt.Println(tobePrintedContent)
 			continue
 		}
@@ -117,7 +117,7 @@ func tokenizer(input string) []string {
 		if slices.Contains(Quotes, char) {
 			if isQuoteOpen {
 				isQuoteOpen = false
-				flushBuffer(&buffer, &result)
+				//flushBuffer(&buffer, &result)
 			} else {
 				isQuoteOpen = true
 			}

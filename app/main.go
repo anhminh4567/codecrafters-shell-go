@@ -66,6 +66,15 @@ func main() {
 		// cd command
 		if strings.HasPrefix(command, CdCommand) {
 			//pathSegments := strings.Split(args[0], PathSeparator)
+			if args[0] == "~" {
+				home, err := os.UserHomeDir()
+				if err != nil {
+					fmt.Println("Error getting user home directory. Do nothing")
+				} else {
+					_ = os.Chdir(home)
+					continue
+				}
+			}
 			err = os.Chdir(args[0])
 			if err != nil {
 				fmt.Println(command + ": " + args[0] + MessageNoSuchDirectory)

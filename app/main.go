@@ -21,15 +21,16 @@ const EchoCommand = "echo"
 const TypeCommand = "type"
 const PwdCommand = "pwd"
 const CdCommand = "cd"
-const SPACE = " "
+const SPACE = ' '
 const (
-	PATH          = "PATH"
-	PathSplitter  = os.PathListSeparator
-	PathSeparator = string(os.PathSeparator)
+	PATH                 = "PATH"
+	PathSplitter         = os.PathListSeparator
+	PathSeparator        = string(os.PathSeparator)
+	CurrentUserDirectory = "~"
 )
 
 var WindowsExecExts = []string{".exe", ".cmd", ".bat"}
-
+var Quotes = []rune{'\'', '"'}
 var BuiltInCommands = []string{ExitCommand, EchoCommand, TypeCommand, PwdCommand, CdCommand}
 
 func main() {
@@ -41,8 +42,9 @@ func main() {
 		if err != nil {
 			panic(err)
 		}
-		tokens := strings.Split(input, SPACE)
+		//tokens := strings.Split(input, string(SPACE))
 		// setup command & token
+		tokens := tokenizer(input)
 		command := tokens[0]
 		var args []string
 		if len(tokens) > 1 {
@@ -103,6 +105,47 @@ func main() {
 		}
 		fmt.Println(command + MessageCommandNotFound)
 	}
+}
+func tokenizer(input string) []string {
+	if len(input) == 0 {
+		return []string{}
+	}
+	buffer := make([]rune, 32)
+	result := make([]string, 8)
+	isQuoteOpen := false
+	for _, char := range []rune(input) {
+		if slices.Contains(Quotes, char) {
+			if isQuoteOpen {
+				isQuoteOpen = false
+				flushBuffer(&buffer, &result)
+			} else {
+				isQuoteOpen = true
+			}
+			continue
+		}
+		if SPACE == char && !isQuoteOpen {
+			if len(buffer) > 0 {
+				flushBuffer(&buffer, &result)
+			}
+			continue
+		}
+		buffer = append(buffer, char)
+	}
+	// flush again if any still there
+	if len(buffer) > 0 {
+		flushBuffer(&buffer, &result)
+	}
+	if isQuoteOpen {
+		fmt.Println("Error: unclosed quote in input. fail for now, still dunno how to handle it")
+	}
+	return result
+}
+
+// flushBuffer to push buffer text to result and clear it
+func flushBuffer(buffer *[]rune, result *[]string) {
+	text := string(*buffer)
+	clear(*buffer)
+	*result = append(*result, text)
 }
 
 // fun implementation shit

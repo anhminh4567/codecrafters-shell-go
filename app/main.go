@@ -182,6 +182,23 @@ func tokenizer(input string) []string {
 				{
 					buffer = append(buffer, char)
 				}
+			case SlashedInDQState:
+				{
+					specialChars := []rune{'"', '\\', '$', '`'}
+					var nextChar rune
+					if i+1 < len(inputArray) {
+						nextChar = inputArray[i+1]
+					}
+					if nextChar != 0 && slices.Contains(specialChars, nextChar) {
+						buffer = append(buffer, nextChar)
+						i = i + 1
+						if nextChar == '\\' && i+1 < len(inputArray) && inputArray[i+1] == 'n' {
+							nextChar = inputArray[i+1]
+							buffer = append(buffer, nextChar)
+							i = i + 1
+						}
+					}
+				}
 			}
 			quoteState = curState
 			continue

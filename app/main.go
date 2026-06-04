@@ -137,7 +137,7 @@ func tokenizer(input string) []string {
 	quoteState := UnQuoteState
 	// _, char := range []rune(input)
 	inputArray := []rune(input)
-	for i := 0; i < len(input); i++ {
+	for i := 0; i < len(inputArray); i++ {
 		char := inputArray[i]
 		// quote case
 		if slices.Contains(Quotes, char) {
@@ -163,12 +163,26 @@ func tokenizer(input string) []string {
 			switch {
 			case quoteState == UnQuoteState:
 				quoteState = SlashedState
+			case quoteState == SingleQuoteState:
+				quoteState = SlashedInSQState
+			case quoteState == DoubleQuoteState:
+				quoteState = SlashedInDQState
 			}
-			// swallow the next char if possible
-			if i+1 < len(inputArray) {
-				buffer = append(buffer, inputArray[i+1])
+			switch quoteState {
+			case SlashedState:
+				{
+					// swallow the next char if possible
+					if i+1 < len(inputArray) {
+						buffer = append(buffer, inputArray[i+1])
+					}
+					i = i + 1
+					quoteState = curState
+				}
+			case SlashedInSQState:
+				{
+					buffer = append(buffer, char)
+				}
 			}
-			i = i + 1
 			quoteState = curState
 			continue
 		}

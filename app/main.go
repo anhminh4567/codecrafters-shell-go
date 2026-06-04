@@ -30,8 +30,10 @@ const (
 )
 
 var WindowsExecExts = []string{".exe", ".cmd", ".bat"}
-var Quotes = []rune{'\'', '"'}
+var Quotes = []rune{SingleQuote, DoubleQuote}
 var SingleQuote = '\''
+var DoubleQuote = '"'
+var Slash = '\\'
 var BuiltInCommands = []string{ExitCommand, EchoCommand, TypeCommand, PwdCommand, CdCommand}
 
 func main() {
@@ -107,6 +109,23 @@ func main() {
 	}
 }
 
+// QuoteState
+//
+//	UNQUOTED → SINGLE_QUOTED → UNQUOTED
+//			 → DOUBLE_QUOTED → UNQUOTED
+//			 → ESCAPED (backslash)
+//	DOUBLE_QUOTED → ESCAPED_IN_DQ
+type QuoteState = int
+
+const (
+	UnQuoteState QuoteState = iota
+	SingleQuoteState
+	DoubleQuoteState
+	SlashedState
+	SlashedInSQState
+	SlashedInDQState
+)
+
 // tokenizer() help split input to token, shit work and pass, but rather use a library for it
 // keep for reference
 func tokenizer(input string) []string {
@@ -115,28 +134,45 @@ func tokenizer(input string) []string {
 	}
 	buffer := make([]rune, 0, 32)
 	result := make([]string, 0, 8)
-	isQuoteOpen := false
-	isDoubleQuote := false
-	for _, char := range []rune(input) {
+	quoteState := UnQuoteState
+	// _, char := range []rune(input)
+	inputArray := []rune(input)
+	for i := 0; i < len(input); i++ {
+		char := inputArray[i]
+		// quote case
 		if slices.Contains(Quotes, char) {
-			if isQuoteOpen {
-				if (char == SingleQuote) && isDoubleQuote {
-					buffer = append(buffer, char)
-				} else {
-					// close quote
-					isQuoteOpen = false
-				}
-			} else {
-				isQuoteOpen = true
-				if char == SingleQuote {
-					isDoubleQuote = false
-				} else {
-					isDoubleQuote = true
-				}
+			switch {
+			case char == SingleQuote && quoteState == UnQuoteState:
+				quoteState = SingleQuoteState
+			case char == SingleQuote && quoteState == SingleQuoteState:
+				quoteState = UnQuoteState
+			case char == SingleQuote && quoteState == DoubleQuoteState:
+				buffer = append(buffer, char)
+			case char == DoubleQuote && quoteState == UnQuoteState:
+				quoteState = DoubleQuoteState
+			case char == DoubleQuote && quoteState == DoubleQuoteState:
+				quoteState = UnQuoteState
+			case char == DoubleQuote && quoteState == SingleQuoteState:
+				buffer = append(buffer, char)
 			}
 			continue
 		}
-		if SPACE == char && !isQuoteOpen {
+		// slash state
+		if char == Slash {
+			curState := quoteState
+			switch {
+			case quoteState == UnQuoteState:
+				quoteState = SlashedState
+			}
+			// swallow the next char if possible
+			if i+1 < len(inputArray) {
+				buffer = append(buffer, inputArray[i+1])
+			}
+			i = i + 1
+			quoteState = curState
+			continue
+		}
+		if SPACE == char && quoteState == UnQuoteState {
 			if len(buffer) > 0 {
 				flushBuffer(&buffer, &result)
 			}
@@ -148,7 +184,7 @@ func tokenizer(input string) []string {
 	if len(buffer) > 0 {
 		flushBuffer(&buffer, &result)
 	}
-	if isQuoteOpen {
+	if quoteState != UnQuoteState {
 		fmt.Println("Error: unclosed quote in input. fail for now, still dunno how to handle it")
 	}
 	return result

@@ -31,7 +31,11 @@ const (
 
 var StdOutRedirects = []string{">", "1>"}
 var StdErrRedirects = []string{"2>"}
+var StdOutAppend = []string{">>", "1>>"}
+var StdErrAppend = []string{"2>>"}
 var StdRedirects = append(StdOutRedirects, StdErrRedirects...)
+var StdAppends = append(StdOutAppend, StdErrAppend...)
+var StdOps = append(StdRedirects, StdAppends...)
 var WindowsExecExts = []string{".exe", ".cmd", ".bat"}
 var Quotes = []rune{SingleQuote, DoubleQuote}
 var SingleQuote = '\''
@@ -72,7 +76,7 @@ func main() {
 		if len(tokens) > 1 {
 			args = tokens[1:]
 			for i, arg := range args {
-				if slices.Contains(StdRedirects, arg) {
+				if slices.Contains(StdOps, arg) {
 					stdRedirectIdx = i
 					break
 				}
@@ -80,17 +84,25 @@ func main() {
 		}
 		if stdRedirectIdx != -1 {
 			var fileName = args[stdRedirectIdx+1]
-			var stdRedirectType = args[stdRedirectIdx]
+			var stdOp = args[stdRedirectIdx]
 			args = args[0:stdRedirectIdx]
 			// change stdout to a file
-			file, err := os.OpenFile(fileName, os.O_CREATE|os.O_WRONLY, os.FileMode(0666))
+			var file *os.File
+			if slices.Contains(StdOutRedirects, stdOp) {
+				file, err = os.OpenFile(fileName, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, os.FileMode(0666))
+				os.Stdout = file
+			} else if slices.Contains(StdErrRedirects, stdOp) {
+				file, err = os.OpenFile(fileName, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, os.FileMode(0666))
+				os.Stderr = file
+			} else if slices.Contains(StdOutAppend, stdOp) {
+				file, err = os.OpenFile(fileName, os.O_CREATE|os.O_WRONLY|os.O_APPEND, os.FileMode(0666))
+				os.Stdout = file
+			} else if slices.Contains(StdErrAppend, stdOp) {
+				file, err = os.OpenFile(fileName, os.O_CREATE|os.O_WRONLY|os.O_APPEND, os.FileMode(0666))
+				os.Stderr = file
+			}
 			if err != nil {
 				panic(err)
-			}
-			if slices.Contains(StdOutRedirects, stdRedirectType) {
-				os.Stdout = file
-			} else if slices.Contains(StdErrRedirects, stdRedirectType) {
-				os.Stderr = file
 			}
 		}
 		// start checking command section

@@ -138,7 +138,7 @@ func main() {
 			_ = cmd.Run()
 			continue
 		}
-		fmt.Printf("%s%s\n", command, MessageCommandNotFound)
+		fmt.Println(command + MessageCommandNotFound)
 		// this should be resolved using defer () by refactor all these shit into a method in for loop
 		// at least split the parse token and eval command
 		if os.Stdout != stdout {

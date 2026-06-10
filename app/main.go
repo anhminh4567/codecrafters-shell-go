@@ -29,7 +29,9 @@ const (
 	CurrentUserDirectory = "~"
 )
 
-var stdOutRedirects = []string{">", "1>"}
+var StdOutRedirects = []string{">", "1>"}
+var StdErrRedirects = []string{"2>"}
+var StdRedirects = append(StdOutRedirects, StdErrRedirects...)
 var WindowsExecExts = []string{".exe", ".cmd", ".bat"}
 var Quotes = []rune{SingleQuote, DoubleQuote}
 var SingleQuote = '\''
@@ -40,8 +42,9 @@ var BuiltInCommands = []string{ExitCommand, EchoCommand, TypeCommand, PwdCommand
 func main() {
 	isNotBreak := true
 	stdout := os.Stdout
+	stderr := os.Stderr
 	for isNotBreak {
-		os.Stdout = stdout
+		// shit begin
 		fmt.Print("$ ")
 		input, err := bufio.NewReader(os.Stdin).ReadString('\n')
 		input = input[:len(input)-1]
@@ -51,29 +54,36 @@ func main() {
 		// setup command & token
 		// tokens, _ := shlex.Split(input)
 		tokens := tokenizer(input)
+		if len(tokens) == 0 {
+			continue
+		}
 		// setup per command and std shit
 		command := tokens[0]
 		var args []string
-		var stdOutIdx = -1
+		var stdRedirectIdx = -1
 		if len(tokens) > 1 {
 			args = tokens[1:]
 			for i, arg := range args {
-				if slices.Contains(stdOutRedirects, arg) {
-					stdOutIdx = i
+				if slices.Contains(StdRedirects, arg) {
+					stdRedirectIdx = i
 					break
 				}
 			}
 		}
-		if stdOutIdx != -1 {
-			var fileName = args[stdOutIdx+1]
-			args = args[0:stdOutIdx]
+		if stdRedirectIdx != -1 {
+			var fileName = args[stdRedirectIdx+1]
+			var stdRedirectType = args[stdRedirectIdx]
+			args = args[0:stdRedirectIdx]
 			// change stdout to a file
 			file, err := os.OpenFile(fileName, os.O_CREATE|os.O_WRONLY, os.FileMode(0666))
 			if err != nil {
 				panic(err)
 			}
-			os.Stdout = file
-
+			if slices.Contains(StdOutRedirects, stdRedirectType) {
+				os.Stdout = file
+			} else if slices.Contains(StdErrRedirects, stdRedirectType) {
+				os.Stderr = file
+			}
 		}
 		// start checking command section
 		if strings.EqualFold(command, ExitCommand) {
@@ -128,9 +138,16 @@ func main() {
 			_ = cmd.Run()
 			continue
 		}
-		_, _ = fmt.Fprintf(os.Stderr, "%s\n", command+MessageCommandNotFound)
+		fmt.Printf("%s%s\n", command, MessageCommandNotFound)
+		// this should be resolved using defer () by refactor all these shit into a method in for loop
+		// at least split the parse token and eval command
 		if os.Stdout != stdout {
 			_ = os.Stdout.Close()
+			os.Stdout = stdout
+		}
+		if os.Stderr != stderr {
+			_ = os.Stderr.Close()
+			os.Stderr = stderr
 		}
 	}
 }

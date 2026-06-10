@@ -29,6 +29,7 @@ const (
 	CurrentUserDirectory = "~"
 )
 
+var stdOutRedirects = []string{">", "1>"}
 var WindowsExecExts = []string{".exe", ".cmd", ".bat"}
 var Quotes = []rune{SingleQuote, DoubleQuote}
 var SingleQuote = '\''
@@ -38,7 +39,9 @@ var BuiltInCommands = []string{ExitCommand, EchoCommand, TypeCommand, PwdCommand
 
 func main() {
 	isNotBreak := true
+	stdout := os.Stdout
 	for isNotBreak {
+		os.Stdout = stdout
 		fmt.Print("$ ")
 		input, err := bufio.NewReader(os.Stdin).ReadString('\n')
 		input = input[:len(input)-1]
@@ -48,11 +51,31 @@ func main() {
 		// setup command & token
 		// tokens, _ := shlex.Split(input)
 		tokens := tokenizer(input)
+		// setup per command and std shit
 		command := tokens[0]
 		var args []string
+		var stdOutIdx = -1
 		if len(tokens) > 1 {
 			args = tokens[1:]
+			for i, arg := range args {
+				if slices.Contains(stdOutRedirects, arg) {
+					stdOutIdx = i
+					break
+				}
+			}
 		}
+		if stdOutIdx != -1 {
+			var fileName = args[stdOutIdx+1]
+			args = args[0:stdOutIdx]
+			// change stdout to a file
+			file, err := os.OpenFile(fileName, os.O_CREATE|os.O_WRONLY, os.FileMode(0666))
+			if err != nil {
+				panic(err)
+			}
+			os.Stdout = file
+
+		}
+		// start checking command section
 		if strings.EqualFold(command, ExitCommand) {
 			os.Exit(0)
 		}
@@ -105,7 +128,10 @@ func main() {
 			_ = cmd.Run()
 			continue
 		}
-		fmt.Println(command + MessageCommandNotFound)
+		_, _ = fmt.Fprintf(os.Stderr, "%s\n", command+MessageCommandNotFound)
+		if os.Stdout != stdout {
+			_ = os.Stdout.Close()
+		}
 	}
 }
 

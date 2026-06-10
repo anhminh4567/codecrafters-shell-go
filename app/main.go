@@ -44,6 +44,14 @@ func main() {
 	stdout := os.Stdout
 	stderr := os.Stderr
 	for isNotBreak {
+		if os.Stdout != stdout {
+			_ = os.Stdout.Close()
+			os.Stdout = stdout
+		}
+		if os.Stderr != stderr {
+			_ = os.Stderr.Close()
+			os.Stderr = stderr
+		}
 		// shit begin
 		fmt.Print("$ ")
 		input, err := bufio.NewReader(os.Stdin).ReadString('\n')
@@ -141,14 +149,7 @@ func main() {
 		fmt.Println(command + MessageCommandNotFound)
 		// this should be resolved using defer () by refactor all these shit into a method in for loop
 		// at least split the parse token and eval command
-		if os.Stdout != stdout {
-			_ = os.Stdout.Close()
-			os.Stdout = stdout
-		}
-		if os.Stderr != stderr {
-			_ = os.Stderr.Close()
-			os.Stderr = stderr
-		}
+
 	}
 }
 

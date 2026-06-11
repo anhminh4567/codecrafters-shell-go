@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"fmt"
 	"os"
 	"os/exec"
@@ -101,6 +100,9 @@ func Run() {
 			os.Stderr = file
 		} else if slices.Contains(StdOutAppend, stdOp) {
 			file, err = os.OpenFile(fileName, os.O_CREATE|os.O_WRONLY|os.O_APPEND, os.FileMode(0666))
+			if err != nil {
+				fmt.Println(err)
+			}
 			os.Stdout = file
 		} else if slices.Contains(StdErrAppend, stdOp) {
 			file, err = os.OpenFile(fileName, os.O_CREATE|os.O_WRONLY|os.O_APPEND, os.FileMode(0666))
@@ -172,14 +174,14 @@ func Run() {
 func ReadInputs() (string, error) {
 	fmt.Print("$ ")
 	if !term.IsTerminal(int(os.Stdin.Fd())) {
-		// panic("error not a terminal")
+		panic("error not a terminal")
 		// old implmenetation
-		input, err := bufio.NewReader(os.Stdin).ReadString('\n')
-		input = input[:len(input)-1]
-		if err != nil {
-			panic(err)
-		}
-		return input, nil
+		//input, err := bufio.NewReader(os.Stdin).ReadString('\n')
+		//input = input[:len(input)-1]
+		//if err != nil {
+		//	panic(err)
+		//}
+		//return input, nil
 	}
 
 	oldState, err := term.MakeRaw(int(os.Stdin.Fd()))

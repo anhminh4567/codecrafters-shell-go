@@ -108,7 +108,7 @@ func Run() {
 		if err != nil {
 			panic(err)
 		}
-		fmt.Fprintf(stderr, "DEBUG: stdOp=%q fileName=%q\n", stdOp, fileName)
+		//fmt.Fprintf(stderr, "DEBUG: stdOp=%q fileName=%q\n", stdOp, fileName)
 	}
 	// start checking command section
 	if strings.EqualFold(command, ExitCommand) {
@@ -215,7 +215,7 @@ func ReadInputs() (string, error) {
 
 		case KeyStroke.ENTER:
 			// flush buffer and return
-			fmt.Println()
+			fmt.Print("\r\n")
 			return strBuilder.String(), nil
 		case KeyStroke.BACKSPACE, KeyStroke.BACKSPACE_LEGACY:
 			// remove last char in builder

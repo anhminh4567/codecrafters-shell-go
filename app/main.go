@@ -1,12 +1,15 @@
 package main
 
 import (
-	"bufio"
 	"fmt"
 	"os"
 	"os/exec"
 	"slices"
 	"strings"
+
+	"github.com/codecrafters-io/shell-starter-go/app/KeyStroke"
+	"github.com/codecrafters-io/shell-starter-go/app/ShellSpecialCode"
+	"golang.org/x/term"
 )
 
 // Ensures gofmt doesn't remove the "fmt" import in stage 1 (feel free to remove this!)
@@ -29,6 +32,7 @@ const (
 	CurrentUserDirectory = "~"
 )
 
+var MyShellBuiltinCommands = []string{ExitCommand, TypeCommand, PwdCommand, CdCommand, EchoCommand}
 var StdOutRedirects = []string{">", "1>"}
 var StdErrRedirects = []string{"2>"}
 var StdOutAppend = []string{">>", "1>>"}
@@ -42,126 +46,203 @@ var SingleQuote = '\''
 var DoubleQuote = '"'
 var Slash = '\\'
 var BuiltInCommands = []string{ExitCommand, EchoCommand, TypeCommand, PwdCommand, CdCommand}
+var AutoCompleteCommandMap = map[string]string{
+	"echo": EchoCommand + string(SPACE),
+	"exit": ExitCommand + string(SPACE),
+}
+
+var stdout = os.Stdout
+var stderr = os.Stderr
 
 func main() {
 	isNotBreak := true
-	stdout := os.Stdout
-	stderr := os.Stderr
+	defer ResetStd()
 	for isNotBreak {
-		if os.Stdout != stdout {
-			_ = os.Stdout.Close()
-			os.Stdout = stdout
+		ResetStd()
+		Run()
+
+	}
+}
+
+func Run() {
+	// shit begin
+	input, err := ReadInputs()
+	// setup command & token
+	// tokens, _ := shlex.Split(input)
+	tokens := tokenizer(input)
+	if len(tokens) == 0 {
+		return
+	}
+	// setup per command and std shit
+	command := tokens[0]
+	var args []string
+	var stdRedirectIdx = -1
+	if len(tokens) > 1 {
+		args = tokens[1:]
+		for i, arg := range args {
+			if slices.Contains(StdOps, arg) {
+				stdRedirectIdx = i
+				break
+			}
 		}
-		if os.Stderr != stderr {
-			_ = os.Stderr.Close()
-			os.Stderr = stderr
+	}
+	if stdRedirectIdx != -1 {
+		var fileName = args[stdRedirectIdx+1]
+		var stdOp = args[stdRedirectIdx]
+		args = args[0:stdRedirectIdx]
+		// change stdout to a file
+		var file *os.File
+		if slices.Contains(StdOutRedirects, stdOp) {
+			file, err = os.OpenFile(fileName, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, os.FileMode(0666))
+			os.Stdout = file
+		} else if slices.Contains(StdErrRedirects, stdOp) {
+			file, err = os.OpenFile(fileName, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, os.FileMode(0666))
+			os.Stderr = file
+		} else if slices.Contains(StdOutAppend, stdOp) {
+			file, err = os.OpenFile(fileName, os.O_CREATE|os.O_WRONLY|os.O_APPEND, os.FileMode(0666))
+			os.Stdout = file
+		} else if slices.Contains(StdErrAppend, stdOp) {
+			file, err = os.OpenFile(fileName, os.O_CREATE|os.O_WRONLY|os.O_APPEND, os.FileMode(0666))
+			os.Stderr = file
 		}
-		// shit begin
-		fmt.Print("$ ")
-		input, err := bufio.NewReader(os.Stdin).ReadString('\n')
-		input = input[:len(input)-1]
 		if err != nil {
 			panic(err)
 		}
-		// setup command & token
-		// tokens, _ := shlex.Split(input)
-		tokens := tokenizer(input)
-		if len(tokens) == 0 {
-			continue
+	}
+	// start checking command section
+	if strings.EqualFold(command, ExitCommand) {
+		os.Exit(0)
+	}
+	// echo command
+	if strings.HasPrefix(command, EchoCommand) {
+		tobePrintedContent := strings.Join(args, " ")
+		fmt.Println(tobePrintedContent)
+		return
+	}
+	// pwd command
+	if strings.HasPrefix(command, PwdCommand) {
+		wd, _ := os.Getwd()
+		fmt.Println(wd)
+		return
+	}
+	// cd command
+	if strings.HasPrefix(command, CdCommand) {
+		if args[0] == "~" {
+			home, err := os.UserHomeDir()
+			if err != nil {
+				fmt.Println("Error getting user home directory. Do nothing")
+			} else {
+				_ = os.Chdir(home)
+				return
+			}
 		}
-		// setup per command and std shit
-		command := tokens[0]
-		var args []string
-		var stdRedirectIdx = -1
-		if len(tokens) > 1 {
-			args = tokens[1:]
-			for i, arg := range args {
-				if slices.Contains(StdOps, arg) {
-					stdRedirectIdx = i
+		err = os.Chdir(args[0])
+		if err != nil {
+			fmt.Println(command + ": " + args[0] + MessageNoSuchDirectory)
+		}
+		return
+	}
+	// type command
+	if strings.HasPrefix(command, TypeCommand) {
+		tobeCheckCommand := args[0]
+		isBuiltIn := slices.Contains(BuiltInCommands, tobeCheckCommand)
+		if isBuiltIn {
+			fmt.Println(tobeCheckCommand + MessageIsBuiltInShellType)
+		} else if path, err := exec.LookPath(tobeCheckCommand); err != nil {
+			fmt.Println(tobeCheckCommand + MessageNotIsBuiltInShellType)
+		} else {
+			fmt.Println(tobeCheckCommand + " is " + path)
+		}
+		return
+	}
+	if _, err := exec.LookPath(command); err == nil {
+		cmd := exec.Command(command, args...)
+		cmd.Stdout = os.Stdout
+		cmd.Stderr = os.Stderr
+		_ = cmd.Run()
+		return
+	}
+	fmt.Println(command + MessageCommandNotFound)
+	// this should be resolved using defer () by refactor all these shit into a method in for loop
+	// at least split the parse token and eval command
+}
+
+// TODO: this shit need sum terminal raw byte process
+func ReadInputs() (string, error) {
+	fmt.Print("$ ")
+	if !term.IsTerminal(int(os.Stdin.Fd())) {
+		panic("error not a terminal")
+	}
+
+	oldState, err := term.MakeRaw(int(os.Stdin.Fd()))
+	// restore on return
+	defer func(fd int, oldState *term.State) {
+		err = term.Restore(fd, oldState)
+		if err != nil {
+			panic("error restoring terminal state")
+		}
+	}(int(os.Stdin.Fd()), oldState)
+	// buffer size =1 since each key stroke is 1 byte (maybe)
+	buffer := make([]byte, 1)
+	strBuilder := strings.Builder{}
+	for {
+		_, err := os.Stdin.Read(buffer)
+		if err != nil {
+			panic("error reading stdin")
+		}
+		stroke := int(buffer[0])
+		switch stroke {
+		case KeyStroke.TAB:
+			// do the autocomplete
+			// for now not real autocomplete just print command
+			for _, command := range AutoCompleteCommandMap {
+				curValue := strBuilder.String()
+				if strings.HasPrefix(command, curValue) {
+					strBuilder.Reset()
+					strBuilder.WriteString(command)
 					break
 				}
 			}
-		}
-		if stdRedirectIdx != -1 {
-			var fileName = args[stdRedirectIdx+1]
-			var stdOp = args[stdRedirectIdx]
-			args = args[0:stdRedirectIdx]
-			// change stdout to a file
-			var file *os.File
-			if slices.Contains(StdOutRedirects, stdOp) {
-				file, err = os.OpenFile(fileName, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, os.FileMode(0666))
-				os.Stdout = file
-			} else if slices.Contains(StdErrRedirects, stdOp) {
-				file, err = os.OpenFile(fileName, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, os.FileMode(0666))
-				os.Stderr = file
-			} else if slices.Contains(StdOutAppend, stdOp) {
-				file, err = os.OpenFile(fileName, os.O_CREATE|os.O_WRONLY|os.O_APPEND, os.FileMode(0666))
-				os.Stdout = file
-			} else if slices.Contains(StdErrAppend, stdOp) {
-				file, err = os.OpenFile(fileName, os.O_CREATE|os.O_WRONLY|os.O_APPEND, os.FileMode(0666))
-				os.Stderr = file
-			}
-			if err != nil {
-				panic(err)
-			}
-		}
-		// start checking command section
-		if strings.EqualFold(command, ExitCommand) {
-			os.Exit(0)
-		}
-		// echo command
-		if strings.HasPrefix(command, EchoCommand) {
-			tobePrintedContent := strings.Join(args, " ")
-			fmt.Println(tobePrintedContent)
-			continue
-		}
-		// pwd command
-		if strings.HasPrefix(command, PwdCommand) {
-			wd, _ := os.Getwd()
-			fmt.Println(wd)
-			continue
-		}
-		// cd command
-		if strings.HasPrefix(command, CdCommand) {
-			if args[0] == "~" {
-				home, err := os.UserHomeDir()
-				if err != nil {
-					fmt.Println("Error getting user home directory. Do nothing")
-				} else {
-					_ = os.Chdir(home)
-					continue
-				}
-			}
-			err = os.Chdir(args[0])
-			if err != nil {
-				fmt.Println(command + ": " + args[0] + MessageNoSuchDirectory)
-			}
-			continue
-		}
-		// type command
-		if strings.HasPrefix(command, TypeCommand) {
-			tobeCheckCommand := args[0]
-			isBuiltIn := slices.Contains(BuiltInCommands, tobeCheckCommand)
-			if isBuiltIn {
-				fmt.Println(tobeCheckCommand + MessageIsBuiltInShellType)
-			} else if path, err := exec.LookPath(tobeCheckCommand); err != nil {
-				fmt.Println(tobeCheckCommand + MessageNotIsBuiltInShellType)
-			} else {
-				fmt.Println(tobeCheckCommand + " is " + path)
-			}
-			continue
-		}
-		if _, err := exec.LookPath(command); err == nil {
-			cmd := exec.Command(command, args...)
-			cmd.Stdout = os.Stdout
-			cmd.Stderr = os.Stderr
-			_ = cmd.Run()
-			continue
-		}
-		fmt.Println(command + MessageCommandNotFound)
-		// this should be resolved using defer () by refactor all these shit into a method in for loop
-		// at least split the parse token and eval command
+			_printUserInput(strBuilder.String())
 
+		case KeyStroke.ENTER:
+			// flush buffer and return
+			fmt.Println()
+			return strBuilder.String(), nil
+		case KeyStroke.BACKSPACE, KeyStroke.BACKSPACE_LEGACY:
+			// remove last char in builder
+			curStr := strBuilder.String()
+			strBuilder.Reset()
+			strBuilder.WriteString(curStr[:len(curStr)-1])
+			_printUserInput(strBuilder.String())
+		case KeyStroke.CTRL_C:
+			os.Exit(0)
+		default:
+			strBuilder.WriteByte(buffer[0])
+			_printUserInput(strBuilder.String())
+		}
+	}
+	// old implmenetation
+	//input, err := bufio.NewReader(os.Stdin).ReadString('\n')
+	//input = input[:len(input)-1]
+	//if err != nil {
+	//	panic(err)
+	//}
+	//return input, err
+}
+
+func _printUserInput(contentOnly string) {
+	fmt.Printf(ShellSpecialCode.CarriageReturn+"$ %s"+ShellSpecialCode.EraseToEndOfLine, contentOnly)
+}
+
+func ResetStd() {
+	if os.Stdout != stdout {
+		_ = os.Stdout.Close()
+		os.Stdout = stdout
+	}
+	if os.Stderr != stderr {
+		_ = os.Stderr.Close()
+		os.Stderr = stderr
 	}
 }
 
@@ -285,50 +366,53 @@ func flushBuffer(buffer *[]rune, result *[]string) {
 }
 
 // fun implementation shit
-//func checkCommandExist(command string) (string, error) {
-//	paths := getSplitPath()
-//	for _, path := range paths {
-//		exist, absPath := isCommandPathExe(path, command)
-//		if exist {
-//			return absPath, nil
-//		}
-//	}
-//	return "", errors.New("command not exist on path")
-//}
 //
-//func isCommandPathExe(path string, command string) (bool, string) {
-//	entries, err := os.ReadDir(path)
-//	if err != nil {
-//		//fmt.Println("skip due to not being able to open dir, can be stale path: " + path)
-//		return false, ""
+//	func checkCommandExist(command string) (string, error) {
+//		paths := getSplitPath()
+//		for _, path := range paths {
+//			exist, absPath := isCommandPathExe(path, command)
+//			if exist {
+//				return absPath, nil
+//			}
+//		}
+//		return "", errors.New("command not exist on path")
 //	}
-//	for _, entry := range entries {
-//		if !entry.IsDir() {
-//			if runtime.GOOS == "windows" {
-//				// this for window, fuk window
-//				ext := filepath.Ext(entry.Name()) // includes the dot: ".exe"
-//				nameWithoutExt := strings.TrimSuffix(entry.Name(), ext)
-//				if strings.EqualFold(nameWithoutExt, command) && slices.Contains(WindowsExecExts, strings.ToLower(ext)) {
-//					return true, path + PathSeparator + entry.Name()
-//				}
-//			} else {
-//				// this for submission
-//				fileInfo, _ := entry.Info()
-//				isAllowExecute := fileInfo.Mode().Perm()&0111 != 0
-//				if isAllowExecute == false {
-//					return false, ""
-//				}
-//				if entry.Name() == command {
-//					return true, path + PathSeparator + entry.Name()
+//
+//	func isCommandPathExe(path string, command string) (bool, string) {
+//		entries, err := os.ReadDir(path)
+//		if err != nil {
+//			//fmt.Println("skip due to not being able to open dir, can be stale path: " + path)
+//			return false, ""
+//		}
+//		for _, entry := range entries {
+//			if !entry.IsDir() {
+//				if runtime.GOOS == "windows" {
+//					// this for window, fuk window
+//					ext := filepath.Ext(entry.Name()) // includes the dot: ".exe"
+//					nameWithoutExt := strings.TrimSuffix(entry.Name(), ext)
+//					if strings.EqualFold(nameWithoutExt, command) && slices.Contains(WindowsExecExts, strings.ToLower(ext)) {
+//						return true, path + PathSeparator + entry.Name()
+//					}
+//				} else {
+//					// this for submission
+//					fileInfo, _ := entry.Info()
+//					isAllowExecute := fileInfo.Mode().Perm()&0111 != 0
+//					if isAllowExecute == false {
+//						return false, ""
+//					}
+//					if entry.Name() == command {
+//						return true, path + PathSeparator + entry.Name()
+//					}
 //				}
 //			}
 //		}
+//		return false, ""
 //	}
-//	return false, ""
-//}
-//func getSplitPath() []string {
-//	return slices.DeleteFunc(strings.Split(os.Getenv(PATH), string(PathSplitter)), removeEmptyEntry)
-//}
-//func removeEmptyEntry(s string) bool {
-//	return s == ""
-//}
+//
+//	func getSplitPath() []string {
+//		return slices.DeleteFunc(strings.Split(os.Getenv(PATH), string(PathSplitter)), removeEmptyEntry)
+//	}
+//
+//	func removeEmptyEntry(s string) bool {
+//		return s == ""
+//	}

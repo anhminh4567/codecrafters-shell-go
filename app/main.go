@@ -100,9 +100,6 @@ func Run() {
 			os.Stderr = file
 		} else if slices.Contains(StdOutAppend, stdOp) {
 			file, err = os.OpenFile(fileName, os.O_CREATE|os.O_WRONLY|os.O_APPEND, os.FileMode(0666))
-			if err != nil {
-				fmt.Println(err)
-			}
 			os.Stdout = file
 		} else if slices.Contains(StdErrAppend, stdOp) {
 			file, err = os.OpenFile(fileName, os.O_CREATE|os.O_WRONLY|os.O_APPEND, os.FileMode(0666))
@@ -111,6 +108,7 @@ func Run() {
 		if err != nil {
 			panic(err)
 		}
+		fmt.Fprintf(stderr, "DEBUG: stdOp=%q fileName=%q\n", stdOp, fileName)
 	}
 	// start checking command section
 	if strings.EqualFold(command, ExitCommand) {
@@ -232,8 +230,6 @@ func ReadInputs() (string, error) {
 			_printUserInput(strBuilder.String())
 		}
 	}
-
-	//return input, err
 }
 
 func _printUserInput(contentOnly string) {

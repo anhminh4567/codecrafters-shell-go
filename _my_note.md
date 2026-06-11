@@ -10,3 +10,5 @@ link: https://app.codecrafters.io/courses/shell/stages/qp2?repo=e4e2fdaf-65b8-4d
 * the "proper" Go way, the same golang.org/x/term package you're already using has a bigger sibling — golang.org/x/term + golang.org/x/sys — but for shell-level work most people just use ANSI escapes directly, or a thin wrapper library like:
   * github.com/charmbracelet/bubbletea — full TUI framework, uses ANSI under the hood
   * github.com/peterh/liner — minimal readline-like, closest to what you're building 
+
+asdf

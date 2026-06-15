@@ -203,13 +203,18 @@ func ReadInputs() (string, error) {
 		case KeyStroke.TAB:
 			// do the autocomplete
 			// for now not real autocomplete just print command
+			var anyMatch = false
 			for _, command := range AutoCompleteCommandMap {
 				curValue := strBuilder.String()
 				if strings.HasPrefix(command, curValue) {
 					strBuilder.Reset()
 					strBuilder.WriteString(command)
+					anyMatch = true
 					break
 				}
+			}
+			if !anyMatch {
+				_printUserInput(ShellSpecialCode.BellChar)
 			}
 			_printUserInput(strBuilder.String())
 

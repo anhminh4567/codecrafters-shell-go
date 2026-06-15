@@ -2,8 +2,11 @@ package main
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -46,13 +49,23 @@ var SingleQuote = '\''
 var DoubleQuote = '"'
 var Slash = '\\'
 var BuiltInCommands = []string{ExitCommand, EchoCommand, TypeCommand, PwdCommand, CdCommand}
-var AutoCompleteCommandMap = map[string]string{
+var BuiltInAutoCompleteCommandMap = map[string]string{
 	"echo": EchoCommand + string(SPACE),
 	"exit": ExitCommand + string(SPACE),
 }
-
+var AutoCompleteCommandMap = make(map[string]string)
 var stdout = os.Stdout
 var stderr = os.Stderr
+
+func init() {
+	// setup autoComplete map
+	executablePaths := getSplitPath()
+	commandPathMap, err := getCommandPathMap(executablePaths)
+	if err != nil {
+		panic("error getting command path map: " + err.Error())
+	}
+	maps.Copy(AutoCompleteCommandMap, commandPathMap)
+}
 
 func main() {
 	isNotBreak := true
@@ -204,9 +217,9 @@ func ReadInputs() (string, error) {
 			// do the autocomplete
 			// for now not real autocomplete just print command
 			var anyMatch = false
-			for _, command := range AutoCompleteCommandMap {
+			for command, _ := range AutoCompleteCommandMap {
 				curValue := strBuilder.String()
-				if strings.HasPrefix(command, curValue) {
+				if strings.HasPrefix(strings.ToLower(command), strings.ToLower(curValue)) {
 					strBuilder.Reset()
 					strBuilder.WriteString(command)
 					anyMatch = true
@@ -215,6 +228,7 @@ func ReadInputs() (string, error) {
 			}
 			if !anyMatch {
 				_printUserInput(ShellSpecialCode.BellChar)
+				//strBuilder.WriteString(ShellSpecialCode.BellChar)
 			}
 			_printUserInput(strBuilder.String())
 
@@ -226,7 +240,9 @@ func ReadInputs() (string, error) {
 			// remove last char in builder
 			curStr := strBuilder.String()
 			strBuilder.Reset()
-			strBuilder.WriteString(curStr[:len(curStr)-1])
+			if len(curStr) != 0 {
+				strBuilder.WriteString(curStr[:len(curStr)-1])
+			}
 			_printUserInput(strBuilder.String())
 		case KeyStroke.CTRL_C:
 			os.Exit(0)
@@ -384,41 +400,71 @@ func flushBuffer(buffer *[]rune, result *[]string) {
 //		return "", errors.New("command not exist on path")
 //	}
 //
-//	func isCommandPathExe(path string, command string) (bool, string) {
-//		entries, err := os.ReadDir(path)
-//		if err != nil {
-//			//fmt.Println("skip due to not being able to open dir, can be stale path: " + path)
-//			return false, ""
-//		}
-//		for _, entry := range entries {
-//			if !entry.IsDir() {
-//				if runtime.GOOS == "windows" {
-//					// this for window, fuk window
-//					ext := filepath.Ext(entry.Name()) // includes the dot: ".exe"
-//					nameWithoutExt := strings.TrimSuffix(entry.Name(), ext)
-//					if strings.EqualFold(nameWithoutExt, command) && slices.Contains(WindowsExecExts, strings.ToLower(ext)) {
-//						return true, path + PathSeparator + entry.Name()
-//					}
-//				} else {
-//					// this for submission
-//					fileInfo, _ := entry.Info()
-//					isAllowExecute := fileInfo.Mode().Perm()&0111 != 0
-//					if isAllowExecute == false {
-//						return false, ""
-//					}
-//					if entry.Name() == command {
-//						return true, path + PathSeparator + entry.Name()
-//					}
+//func _isCommandPathExe(path string, command string) (bool, string) {
+//	entries, err := os.ReadDir(path)
+//	if err != nil {
+//		//fmt.Println("skip due to not being able to open dir, can be stale path: " + path)
+//		return false, ""
+//	}
+//	for _, entry := range entries {
+//		if !entry.IsDir() {
+//			if runtime.GOOS == "windows" {
+//				// this for window, fuk window
+//				ext := filepath.Ext(entry.Name()) // includes the dot: ".exe"
+//				nameWithoutExt := strings.TrimSuffix(entry.Name(), ext)
+//				if strings.EqualFold(nameWithoutExt, command) && slices.Contains(WindowsExecExts, strings.ToLower(ext)) {
+//					return true, path + PathSeparator + entry.Name()
+//				}
+//			} else {
+//				// this for submission
+//				fileInfo, _ := entry.Info()
+//				isAllowExecute := fileInfo.Mode().Perm()&0111 != 0
+//				if isAllowExecute == false {
+//					return false, ""
+//				}
+//				if entry.Name() == command {
+//					return true, path + PathSeparator + entry.Name()
 //				}
 //			}
 //		}
-//		return false, ""
 //	}
-//
-//	func getSplitPath() []string {
-//		return slices.DeleteFunc(strings.Split(os.Getenv(PATH), string(PathSplitter)), removeEmptyEntry)
-//	}
-//
-//	func removeEmptyEntry(s string) bool {
-//		return s == ""
-//	}
+//	return false, ""
+//}
+
+func getCommandPathMap(paths []string) (map[string]string, error) {
+	result := make(map[string]string)
+	for _, path := range paths {
+		entries, err := os.ReadDir(path)
+		if err != nil {
+			// outdated path, unauthorized path, skip
+			continue
+		}
+		for _, entry := range entries {
+			if _isExecutable(entry) {
+				result[entry.Name()] = path
+			}
+		}
+	}
+	return result, nil
+}
+
+func getSplitPath() []string {
+	return slices.DeleteFunc(strings.Split(os.Getenv(PATH), string(PathSplitter)), removeEmptyEntry)
+}
+
+func removeEmptyEntry(s string) bool {
+	return s == ""
+}
+func _isExecutable(entry os.DirEntry) bool {
+	if !entry.IsDir() {
+		if runtime.GOOS == "windows" {
+			ext := filepath.Ext(entry.Name()) // includes the dot: ".exe"
+			return slices.Contains(WindowsExecExts, strings.ToLower(ext))
+		}
+		// this for submission
+		fileInfo, _ := entry.Info()
+		isAllowExecute := fileInfo.Mode().Perm()&0111 != 0
+		return isAllowExecute
+	}
+	return false
+}

@@ -56,6 +56,7 @@ var BuiltInAutoCompleteCommandMap = map[string]string{
 var AutoCompleteCommandMap = make(map[string]string)
 var stdout = os.Stdout
 var stderr = os.Stderr
+var IsTabPressed = false
 
 func init() {
 	// setup autoComplete map
@@ -67,9 +68,7 @@ func init() {
 	allCommands := make(map[string]string)
 	maps.Copy(allCommands, commandPathMap)
 	maps.Copy(allCommands, BuiltInAutoCompleteCommandMap)
-	for k, v := range allCommands {
-		AutoCompleteCommandMap[k+string(SPACE)] = v
-	}
+	maps.Copy(AutoCompleteCommandMap, allCommands)
 }
 
 func main() {
@@ -221,21 +220,47 @@ func ReadInputs() (string, error) {
 		case KeyStroke.TAB:
 			// do the autocomplete
 			// for now not real autocomplete just print command
-			var anyMatch = false
+			curValue := strBuilder.String()
+			if curValue == "" {
+				fmt.Print(ShellSpecialCode.BellChar)
+				//_printUserInput(ShellSpecialCode.BellChar)
+				IsTabPressed = false
+				_printUserInput(strBuilder.String())
+				continue // skip to next keystroke
+			}
+			var matches = make([]string, 0, 8)
 			for command, _ := range AutoCompleteCommandMap {
-				curValue := strBuilder.String()
 				if strings.HasPrefix(strings.ToLower(command), strings.ToLower(curValue)) {
-					strBuilder.Reset()
-					strBuilder.WriteString(command)
-					anyMatch = true
-					break
+					matches = append(matches, command)
 				}
 			}
-			if !anyMatch {
-				_printUserInput(ShellSpecialCode.BellChar)
-				//strBuilder.WriteString(ShellSpecialCode.BellChar)
+			if len(matches) == 0 {
+				fmt.Print(ShellSpecialCode.BellChar)
+				//_printUserInput(ShellSpecialCode.BellChar)
+				IsTabPressed = false
+				_printUserInput(strBuilder.String())
 			}
-			_printUserInput(strBuilder.String())
+			if len(matches) == 1 {
+				strBuilder.Reset()
+				strBuilder.WriteString(matches[0] + string(SPACE))
+				IsTabPressed = false
+				_printUserInput(strBuilder.String())
+			}
+			if len(matches) > 1 {
+				// last time tab
+				if IsTabPressed {
+					slices.SortFunc(matches, strings.Compare)
+					fmt.Print("\r\n" + strings.Join(matches, "  "))
+					fmt.Print("\r\n")
+					_printUserInput(strBuilder.String())
+					IsTabPressed = false
+				} else {
+					fmt.Print(ShellSpecialCode.BellChar)
+					//_printUserInput(ShellSpecialCode.BellChar)
+					_printUserInput(strBuilder.String())
+					IsTabPressed = true
+				}
+			}
 
 		case KeyStroke.ENTER:
 			// flush buffer and return
@@ -254,6 +279,7 @@ func ReadInputs() (string, error) {
 		default:
 			strBuilder.WriteByte(buffer[0])
 			_printUserInput(strBuilder.String())
+			IsTabPressed = false
 		}
 	}
 }

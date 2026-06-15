@@ -64,7 +64,12 @@ func init() {
 	if err != nil {
 		panic("error getting command path map: " + err.Error())
 	}
-	maps.Copy(AutoCompleteCommandMap, commandPathMap)
+	allCommands := make(map[string]string)
+	maps.Copy(allCommands, commandPathMap)
+	maps.Copy(allCommands, BuiltInAutoCompleteCommandMap)
+	for k, v := range allCommands {
+		AutoCompleteCommandMap[k+string(SPACE)] = v
+	}
 }
 
 func main() {

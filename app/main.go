@@ -253,10 +253,10 @@ func ReadInputs() (string, error) {
 					}
 				}
 				if len(commonPrefix) > 0 {
-					strBuilder.WriteString(string(commonPrefix))
+					strBuilder.WriteString(string(commonPrefix[len(curValue)-1:]))
 				}
 				//fmt.Print("\r\n" + strings.Join(matches, "  "))
-				fmt.Print("\r\n")
+				//fmt.Print("\r\n")
 				_printUserInput(strBuilder.String())
 			}
 		case KeyStroke.ENTER:

@@ -253,7 +253,7 @@ func ReadInputs() (string, error) {
 					}
 				}
 				if len(commonPrefix) > 0 {
-					strBuilder.WriteString(string(commonPrefix[len(curValue)-1:]))
+					strBuilder.WriteString(string(commonPrefix[len(curValue):]))
 				}
 				//fmt.Print("\r\n" + strings.Join(matches, "  "))
 				//fmt.Print("\r\n")

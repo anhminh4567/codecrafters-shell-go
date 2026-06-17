@@ -56,7 +56,6 @@ var BuiltInAutoCompleteCommandMap = map[string]string{
 var AutoCompleteCommandMap = make(map[string]string)
 var stdout = os.Stdout
 var stderr = os.Stderr
-var IsTabPressed = false
 
 func init() {
 	// setup autoComplete map
@@ -223,8 +222,6 @@ func ReadInputs() (string, error) {
 			curValue := strBuilder.String()
 			if curValue == "" {
 				fmt.Print(ShellSpecialCode.BellChar)
-				//_printUserInput(ShellSpecialCode.BellChar)
-				IsTabPressed = false
 				_printUserInput(strBuilder.String())
 				continue // skip to next keystroke
 			}
@@ -236,32 +233,32 @@ func ReadInputs() (string, error) {
 			}
 			if len(matches) == 0 {
 				fmt.Print(ShellSpecialCode.BellChar)
-				//_printUserInput(ShellSpecialCode.BellChar)
-				IsTabPressed = false
 				_printUserInput(strBuilder.String())
 			}
 			if len(matches) == 1 {
 				strBuilder.Reset()
 				strBuilder.WriteString(matches[0] + string(SPACE))
-				IsTabPressed = false
 				_printUserInput(strBuilder.String())
 			}
 			if len(matches) > 1 {
-				// last time tab
-				if IsTabPressed {
-					slices.SortFunc(matches, strings.Compare)
-					fmt.Print("\r\n" + strings.Join(matches, "  "))
-					fmt.Print("\r\n")
-					_printUserInput(strBuilder.String())
-					IsTabPressed = false
-				} else {
-					fmt.Print(ShellSpecialCode.BellChar)
-					//_printUserInput(ShellSpecialCode.BellChar)
-					_printUserInput(strBuilder.String())
-					IsTabPressed = true
+				slices.SortFunc(matches, strings.Compare)
+				// select common prefix
+				commonPrefix := []rune(matches[0])
+				for _, match := range matches[1:] {
+					matchChars := []rune(match)
+					for i := 0; i < len(commonPrefix); i++ {
+						if len(matchChars) <= i || commonPrefix[i] != rune(match[i]) {
+							commonPrefix = matchChars[:i]
+						}
+					}
 				}
+				if len(commonPrefix) > 0 {
+					strBuilder.WriteString(string(commonPrefix))
+				}
+				//fmt.Print("\r\n" + strings.Join(matches, "  "))
+				fmt.Print("\r\n")
+				_printUserInput(strBuilder.String())
 			}
-
 		case KeyStroke.ENTER:
 			// flush buffer and return
 			fmt.Print("\r\n")
@@ -279,7 +276,6 @@ func ReadInputs() (string, error) {
 		default:
 			strBuilder.WriteByte(buffer[0])
 			_printUserInput(strBuilder.String())
-			IsTabPressed = false
 		}
 	}
 }

@@ -268,8 +268,15 @@ func ReadInputs() (string, error) {
 					_printUserInput(strBuilder.String())
 					isCommandCompletion = false
 				} else if len(fileMatches) > 1 {
+					slices.SortFunc(fileMatches, strings.Compare)
+					// select common prefix
+					commonPrefix := LCP(fileMatches)
+					if len(commonPrefix) > len(curValue) {
+						strBuilder.WriteString(string(commonPrefix[len(curValue):]))
+						_printUserInput(strBuilder.String())
+						continue
+					}
 					if IsTabPressed {
-						slices.SortFunc(fileMatches, strings.Compare)
 						fmt.Print("\r\n" + strings.Join(fileMatches, "  "))
 						fmt.Print("\r\n")
 						_printUserInput(strBuilder.String())
@@ -304,15 +311,7 @@ func ReadInputs() (string, error) {
 			if len(matches) > 1 {
 				slices.SortFunc(matches, strings.Compare)
 				// select common prefix
-				commonPrefix := []rune(matches[0])
-				for _, match := range matches[1:] {
-					matchChars := []rune(match)
-					for i := 0; i < len(commonPrefix); i++ {
-						if len(matchChars) <= i || commonPrefix[i] != rune(match[i]) {
-							commonPrefix = matchChars[:i]
-						}
-					}
-				}
+				commonPrefix := LCP(matches)
 				if len(commonPrefix) > len(curValue) {
 					strBuilder.WriteString(string(commonPrefix[len(curValue):]))
 					_printUserInput(strBuilder.String())
@@ -352,6 +351,19 @@ func ReadInputs() (string, error) {
 			_printUserInput(strBuilder.String())
 		}
 	}
+}
+
+func LCP(matches []string) []rune {
+	commonPrefix := []rune(matches[0])
+	for _, match := range matches[1:] {
+		matchChars := []rune(match)
+		for i := 0; i < len(commonPrefix); i++ {
+			if len(matchChars) <= i || commonPrefix[i] != rune(match[i]) {
+				commonPrefix = matchChars[:i]
+			}
+		}
+	}
+	return commonPrefix
 }
 
 func _printUserInput(contentOnly string) {

@@ -271,8 +271,8 @@ func ReadInputs() (string, error) {
 					slices.SortFunc(fileMatches, strings.Compare)
 					// select common prefix
 					commonPrefix := LCP(fileMatches)
-					if len(commonPrefix) > len(curValue) {
-						strBuilder.WriteString(string(commonPrefix[len(curValue):]))
+					if len(commonPrefix) > len(pathPrefix) {
+						strBuilder.WriteString(string(commonPrefix[len(pathPrefix):]))
 						_printUserInput(strBuilder.String())
 						continue
 					}

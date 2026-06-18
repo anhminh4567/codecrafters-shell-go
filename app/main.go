@@ -250,8 +250,8 @@ func ReadInputs() (string, error) {
 				if len(fileMatches) != 0 {
 					strBuilder.Reset()
 					// from start to the last space + the path to the last slash + the matched file + space
-					fmt.Println("DEBUG: curValue=", curValue, " lastSpaceIdx=", lastSpaceIdx, " lastSlashIdxFromPath=", lastSlashIdxFromPath)
-					fmt.Println("DEBUG: ", pathSegment[:lastSlashIdxFromPath+1])
+					//fmt.Println("DEBUG: curValue=", curValue, " lastSpaceIdx=", lastSpaceIdx, " lastSlashIdxFromPath=", lastSlashIdxFromPath)
+					//fmt.Println("DEBUG: ", pathSegment[:lastSlashIdxFromPath+1])
 					newString := curValue[:lastSpaceIdx+1] + pathSegment[:lastSlashIdxFromPath+1] + fileMatches[0] + string(SPACE)
 					strBuilder.WriteString(newString)
 					_printUserInput(strBuilder.String())

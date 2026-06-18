@@ -72,12 +72,11 @@ func init() {
 }
 
 func main() {
-	isNotBreak := true
+	//isNotBreak := true
 	defer ResetStd()
-	for isNotBreak {
+	for {
 		ResetStd()
 		Run()
-
 	}
 }
 
@@ -218,8 +217,6 @@ func ReadInputs() (string, error) {
 		stroke := int(buffer[0])
 		switch stroke {
 		case KeyStroke.TAB:
-			// do the autocomplete
-			// for now not real autocomplete just print command
 			curValue := strBuilder.String()
 			if curValue == "" {
 				fmt.Print(ShellSpecialCode.BellChar)
@@ -227,6 +224,30 @@ func ReadInputs() (string, error) {
 				_printUserInput(strBuilder.String())
 				continue // skip to next keystroke
 			}
+
+			lastSpaceIdx := strings.LastIndex(curValue, string(SPACE))
+			isCommandCompletion := lastSpaceIdx == -1
+
+			if !isCommandCompletion {
+				fileMatches := make([]string, 0, 4)
+				pathPrefix := curValue[lastSpaceIdx+1:]
+				entries, _ := os.ReadDir(".")
+				for _, entry := range entries {
+					if strings.HasPrefix(strings.ToLower(entry.Name()), strings.ToLower(pathPrefix)) {
+						fileMatches = append(fileMatches, entry.Name())
+					}
+				}
+				if len(fileMatches) != 0 {
+					strBuilder.Reset()
+					strBuilder.WriteString(curValue[:lastSpaceIdx+1] + fileMatches[0] + string(SPACE))
+					_printUserInput(strBuilder.String())
+				} else {
+					fmt.Print(ShellSpecialCode.BellChar)
+					_printUserInput(strBuilder.String())
+				}
+				continue
+			}
+			// original stuff
 			var matches = make([]string, 0, 8)
 			for command, _ := range AutoCompleteCommandMap {
 				if strings.HasPrefix(strings.ToLower(command), strings.ToLower(curValue)) {

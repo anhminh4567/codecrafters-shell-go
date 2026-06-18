@@ -188,6 +188,7 @@ func Run() {
 func ReadInputs() (string, error) {
 	fmt.Print("$ ")
 	if !term.IsTerminal(int(os.Stdin.Fd())) {
+		//fmt.Println("not a shell, but do it anyway")
 		panic("error not a terminal")
 		// old implmenetation
 		//input, err := bufio.NewReader(os.Stdin).ReadString('\n')
@@ -230,8 +231,17 @@ func ReadInputs() (string, error) {
 
 			if !isCommandCompletion {
 				fileMatches := make([]string, 0, 4)
-				pathPrefix := curValue[lastSpaceIdx+1:]
-				entries, _ := os.ReadDir(".")
+				pathSegment := curValue[lastSpaceIdx+1:]
+				var pathPrefix string
+				lastSlashIdxFromPath := strings.LastIndex(pathSegment, string(os.PathSeparator))
+				lookupPath := "."
+				if lastSlashIdxFromPath != -1 {
+					lookupPath = filepath.Join(lookupPath, pathSegment[:lastSlashIdxFromPath])
+					pathPrefix = pathSegment[lastSlashIdxFromPath+1:]
+					//fmt.Println("DEBUG: pathPrefix=", pathPrefix, " lastSlashIdxFromPath=", lastSlashIdxFromPath, "lookupPath=", lookupPath)
+				}
+				entries, _ := os.ReadDir(lookupPath)
+				//fmt.Println("DEBUG: entries=", entries)
 				for _, entry := range entries {
 					if strings.HasPrefix(strings.ToLower(entry.Name()), strings.ToLower(pathPrefix)) {
 						fileMatches = append(fileMatches, entry.Name())
@@ -239,7 +249,11 @@ func ReadInputs() (string, error) {
 				}
 				if len(fileMatches) != 0 {
 					strBuilder.Reset()
-					strBuilder.WriteString(curValue[:lastSpaceIdx+1] + fileMatches[0] + string(SPACE))
+					// from start to the last space + the path to the last slash + the matched file + space
+					fmt.Println("DEBUG: curValue=", curValue, " lastSpaceIdx=", lastSpaceIdx, " lastSlashIdxFromPath=", lastSlashIdxFromPath)
+					fmt.Println("DEBUG: ", pathSegment[:lastSlashIdxFromPath+1])
+					newString := curValue[:lastSpaceIdx+1] + pathSegment[:lastSlashIdxFromPath+1] + fileMatches[0] + string(SPACE)
+					strBuilder.WriteString(newString)
 					_printUserInput(strBuilder.String())
 				} else {
 					fmt.Print(ShellSpecialCode.BellChar)

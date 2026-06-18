@@ -238,7 +238,8 @@ func ReadInputs() (string, error) {
 				if lastSlashIdxFromPath != -1 {
 					lookupPath = filepath.Join(lookupPath, pathSegment[:lastSlashIdxFromPath])
 					pathPrefix = pathSegment[lastSlashIdxFromPath+1:]
-					//fmt.Println("DEBUG: pathPrefix=", pathPrefix, " lastSlashIdxFromPath=", lastSlashIdxFromPath, "lookupPath=", lookupPath)
+				} else {
+					pathPrefix = pathSegment
 				}
 				entries, _ := os.ReadDir(lookupPath)
 				//fmt.Println("DEBUG: entries=", entries)
@@ -251,21 +252,33 @@ func ReadInputs() (string, error) {
 						}
 					}
 				}
-				if len(fileMatches) != 0 {
+				//fmt.Println("DEBUG: matches=", fileMatches)
+				if len(fileMatches) == 0 {
+					fmt.Print(ShellSpecialCode.BellChar)
+					_printUserInput(strBuilder.String())
+					IsTabPressed = false
+				} else if len(fileMatches) == 1 {
 					strBuilder.Reset()
 					// from start to the last space + the path to the last slash + the matched file + space
-					//fmt.Println("DEBUG: curValue=", curValue, " lastSpaceIdx=", lastSpaceIdx, " lastSlashIdxFromPath=", lastSlashIdxFromPath)
-					//fmt.Println("DEBUG: ", pathSegment[:lastSlashIdxFromPath+1])
 					newString := curValue[:lastSpaceIdx+1] + pathSegment[:lastSlashIdxFromPath+1] + fileMatches[0]
 					if !strings.HasSuffix(newString, string(os.PathSeparator)) {
 						newString += string(SPACE)
 					}
-
 					strBuilder.WriteString(newString)
 					_printUserInput(strBuilder.String())
-				} else {
-					fmt.Print(ShellSpecialCode.BellChar)
-					_printUserInput(strBuilder.String())
+					isCommandCompletion = false
+				} else if len(fileMatches) > 1 {
+					if IsTabPressed {
+						slices.SortFunc(fileMatches, strings.Compare)
+						fmt.Print("\r\n" + strings.Join(fileMatches, "  "))
+						fmt.Print("\r\n")
+						_printUserInput(strBuilder.String())
+						IsTabPressed = false
+					} else {
+						fmt.Print(ShellSpecialCode.BellChar)
+						_printUserInput(strBuilder.String())
+						IsTabPressed = true
+					}
 				}
 				continue
 			}

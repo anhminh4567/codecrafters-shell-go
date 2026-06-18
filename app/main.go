@@ -244,7 +244,11 @@ func ReadInputs() (string, error) {
 				//fmt.Println("DEBUG: entries=", entries)
 				for _, entry := range entries {
 					if strings.HasPrefix(strings.ToLower(entry.Name()), strings.ToLower(pathPrefix)) {
-						fileMatches = append(fileMatches, entry.Name())
+						if entry.IsDir() {
+							fileMatches = append(fileMatches, entry.Name()+string(os.PathSeparator))
+						} else {
+							fileMatches = append(fileMatches, entry.Name())
+						}
 					}
 				}
 				if len(fileMatches) != 0 {
@@ -252,7 +256,11 @@ func ReadInputs() (string, error) {
 					// from start to the last space + the path to the last slash + the matched file + space
 					//fmt.Println("DEBUG: curValue=", curValue, " lastSpaceIdx=", lastSpaceIdx, " lastSlashIdxFromPath=", lastSlashIdxFromPath)
 					//fmt.Println("DEBUG: ", pathSegment[:lastSlashIdxFromPath+1])
-					newString := curValue[:lastSpaceIdx+1] + pathSegment[:lastSlashIdxFromPath+1] + fileMatches[0] + string(SPACE)
+					newString := curValue[:lastSpaceIdx+1] + pathSegment[:lastSlashIdxFromPath+1] + fileMatches[0]
+					if !strings.HasSuffix(newString, string(os.PathSeparator)) {
+						newString += string(SPACE)
+					}
+
 					strBuilder.WriteString(newString)
 					_printUserInput(strBuilder.String())
 				} else {

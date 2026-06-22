@@ -268,6 +268,7 @@ func ReadInputs() (string, error) {
 			if !isCommandCompletion {
 				firstSpaceIdx := strings.Index(curValue, string(SPACE))
 				command := curValue[:firstSpaceIdx]
+				// Completion registry match -> not a file match -> a script complete match
 				if script, ok := CompletionRegistry[command]; ok {
 					curWord := curValue[lastSpaceIdx+1:]
 					prevSpaceIdx := strings.LastIndex(curValue[:lastSpaceIdx], string(SPACE))
@@ -290,9 +291,28 @@ func ReadInputs() (string, error) {
 						_printUserInput(strBuilder.String())
 						continue
 					}
-					strBuilder.Reset()
-					strBuilder.WriteString(curValue[:lastSpaceIdx+1] + trimmed + string(SPACE))
-					_printUserInput(strBuilder.String())
+					matches := strings.Split(trimmed, "\n")
+					if len(matches) == 0 {
+						fmt.Print(ShellSpecialCode.BellChar)
+						_printUserInput(strBuilder.String())
+						IsTabPressed = false
+					} else if len(matches) == 1 {
+						strBuilder.Reset()
+						strBuilder.WriteString(curValue[:lastSpaceIdx+1] + trimmed + string(SPACE))
+						_printUserInput(strBuilder.String())
+						IsTabPressed = false
+					} else if len(matches) > 1 {
+						if !IsTabPressed {
+							fmt.Print(ShellSpecialCode.BellChar)
+							_printUserInput(strBuilder.String())
+							IsTabPressed = true
+						} else {
+							fmt.Print("\r\n" + strings.Join(matches, "  "))
+							fmt.Print("\r\n")
+							_printUserInput(strBuilder.String())
+							IsTabPressed = false
+						}
+					}
 					continue
 				}
 				// File path auto complete if the command is not in the Completer map

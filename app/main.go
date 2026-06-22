@@ -48,10 +48,15 @@ var Quotes = []rune{SingleQuote, DoubleQuote}
 var SingleQuote = '\''
 var DoubleQuote = '"'
 var Slash = '\\'
-var BuiltInCommands = []string{ExitCommand, EchoCommand, TypeCommand, PwdCommand, CdCommand}
+var CompleteCommand = "complete"
+var BuiltInCommands = []string{ExitCommand, EchoCommand, TypeCommand, PwdCommand, CdCommand, CompleteCommand}
 var BuiltInAutoCompleteCommandMap = map[string]string{
-	"echo": EchoCommand + string(SPACE),
-	"exit": ExitCommand + string(SPACE),
+	"echo":     EchoCommand + string(SPACE),
+	"exit":     ExitCommand + string(SPACE),
+	"pwd":      PwdCommand + string(SPACE),
+	"cd":       CdCommand + string(SPACE),
+	"type":     TypeCommand + string(SPACE),
+	"complete": CompleteCommand + string(SPACE),
 }
 var AutoCompleteCommandMap = make(map[string]string)
 var stdout = os.Stdout

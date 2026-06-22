@@ -265,7 +265,8 @@ func ReadInputs() (string, error) {
 			isCommandCompletion := lastSpaceIdx == -1
 
 			if !isCommandCompletion {
-				command := curValue[:lastSpaceIdx]
+				firstSpaceIdx := strings.Index(curValue, string(SPACE))
+				command := curValue[:firstSpaceIdx]
 				if script, ok := CompletionRegistry[command]; ok {
 					// args list parse
 					// code crafter suggest format args[1] + args[3] + args[2]
@@ -276,7 +277,9 @@ func ReadInputs() (string, error) {
 							break
 						}
 						arg := curValue[lastSpaceIdx+1:]
-						args = append([]string{arg}, args...)
+						if arg != "" {
+							args = append([]string{arg}, args...)
+						}
 						curValue = curValue[:lastSpaceIdx]
 						lastSpaceIdx = strings.LastIndex(curValue, string(SPACE))
 					}
@@ -286,8 +289,7 @@ func ReadInputs() (string, error) {
 						args[0], args[1] = args[len(args)-1], args[len(args)-2]
 						args = args[:1]
 					}
-
-					cmd := exec.Command(script, args...)
+					cmd := exec.Command(script, append([]string{command}, args...)...)
 					result, err := cmd.Output()
 					trimmed := strings.TrimRight(string(result), "\n")
 					if err != nil || trimmed == "" {

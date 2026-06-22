@@ -242,7 +242,7 @@ func _matchCommands(command string, args []string) error {
 			firstJob = job
 			break
 		}
-		fmt.Fprintf(os.Stdout, "[%s]+  %s                 %s\n", strconv.Itoa(firstJob.ID), strconv.Itoa(int(firstJob.Status)), firstJob.Command)
+		fmt.Fprintf(os.Stdout, "[%s]+  %s                 %s\n", strconv.Itoa(firstJob.ID), firstJob.Status, firstJob.Command)
 		return nil
 	}
 	// type command
@@ -737,11 +737,11 @@ type Job struct {
 	Status  JobStatus
 }
 
-type JobStatus int
+type JobStatus string
 
 const (
-	Running JobStatus = iota
-	Stopped
-	Completed
-	Error
+	Running   JobStatus = "Running"
+	Stopped   JobStatus = "Stopped"
+	Completed JobStatus = "Completed"
+	Error     JobStatus = "Error"
 )

@@ -237,7 +237,7 @@ func _matchCommands(command string, args []string) error {
 	}
 	// jobs command
 	if strings.HasPrefix(command, JobsCommand) {
-		fmt.Fprintln("[%s]+  %s                 %s")
+		fmt.Fprintf(os.Stdout, "[%s]+  %s                 %s\n", strconv.Itoa(GlobalJobCounter), strconv.Itoa(GlobalJobs[command].Pid), GlobalJobs[command].Command)
 		return nil
 	}
 	// type command

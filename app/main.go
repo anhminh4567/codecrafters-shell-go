@@ -164,6 +164,22 @@ func Run() {
 		}
 		return
 	}
+
+	// type complete
+	if strings.HasPrefix(command, CompleteCommand) {
+		for i, arg := range args {
+			if arg == "-p" {
+				if i+1 < len(args) {
+					fmt.Fprintf(os.Stderr, "complete: %s: no completion specification\n", args[i+1])
+				} else {
+					fmt.Fprintln(os.Stderr, "complete: usage error: -p requires a command name")
+				}
+				return
+			}
+		}
+		return
+	}
+
 	// type command
 	if strings.HasPrefix(command, TypeCommand) {
 		tobeCheckCommand := args[0]

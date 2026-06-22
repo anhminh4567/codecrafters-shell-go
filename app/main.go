@@ -275,7 +275,8 @@ func ReadInputs() (string, error) {
 						continue
 					}
 					strResult := string(result)
-					strBuilder.WriteString(strResult + string(SPACE))
+					strBuilder.WriteString(strResult)
+					strBuilder.WriteString(string(SPACE))
 					_printUserInput(strBuilder.String())
 					continue
 				}

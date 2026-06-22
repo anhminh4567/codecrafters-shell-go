@@ -302,6 +302,14 @@ func ReadInputs() (string, error) {
 						_printUserInput(strBuilder.String())
 						IsTabPressed = false
 					} else if len(matches) > 1 {
+						slices.SortFunc(matches, strings.Compare)
+						// select common prefix
+						cp := LCP(matches)
+						if len(cp) > len(curWord) {
+							strBuilder.WriteString(string(cp[len(curWord):]))
+							_printUserInput(strBuilder.String())
+							continue
+						}
 						if !IsTabPressed {
 							fmt.Print(ShellSpecialCode.BellChar)
 							_printUserInput(strBuilder.String())

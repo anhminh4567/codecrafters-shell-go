@@ -67,6 +67,7 @@ var stdout = os.Stdout
 var stderr = os.Stderr
 var IsTabPressed = false
 var GlobalJobCounter = 0
+var GlobalJobs = make(map[string]Job)
 
 func init() {
 	// setup autoComplete map
@@ -149,6 +150,13 @@ func Run() {
 		err = cmd.Start()
 		if err == nil {
 			GlobalJobCounter++
+			job := Job{
+				ID:      GlobalJobCounter,
+				Command: strings.Join(append([]string{command}, args...), " "),
+				Pid:     cmd.Process.Pid,
+				Status:  Running,
+			}
+			GlobalJobs[command] = job
 			fmt.Printf("[%d] %d\n", GlobalJobCounter, cmd.Process.Pid)
 		}
 		return
@@ -164,12 +172,12 @@ func _matchCommands(command string, args []string) error {
 	}
 	// replace with the actual command, codecrafter use more complex case
 	// like -ne , etc, this is not enough
-	// // echo command
-	// if strings.HasPrefix(command, EchoCommand) {
-	// 	tobePrintedContent := strings.Join(args, " ")
-	// 	fmt.Println(tobePrintedContent)
-	// 	return nil
-	// }
+	// echo command
+	if strings.HasPrefix(command, EchoCommand) {
+		tobePrintedContent := strings.Join(args, " ")
+		fmt.Println(tobePrintedContent)
+		return nil
+	}
 	// pwd command
 	if strings.HasPrefix(command, PwdCommand) {
 		wd, _ := os.Getwd()
@@ -229,6 +237,7 @@ func _matchCommands(command string, args []string) error {
 	}
 	// jobs command
 	if strings.HasPrefix(command, JobsCommand) {
+		fmt.Fprintln("[%s]+  %s                 %s")
 		return nil
 	}
 	// type command
@@ -715,3 +724,19 @@ func _isExecutable(entry os.DirEntry) bool {
 func _isFlagArgument(arg string) bool {
 	return strings.HasPrefix(arg, "-")
 }
+
+type Job struct {
+	ID      int
+	Command string
+	Pid     int
+	Status  JobStatus
+}
+
+type JobStatus int
+
+const (
+	Running JobStatus = iota
+	Stopped
+	Completed
+	Error
+)

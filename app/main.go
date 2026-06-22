@@ -268,28 +268,15 @@ func ReadInputs() (string, error) {
 				firstSpaceIdx := strings.Index(curValue, string(SPACE))
 				command := curValue[:firstSpaceIdx]
 				if script, ok := CompletionRegistry[command]; ok {
-					// args list parse
-					// code crafter suggest format args[1] + args[3] + args[2]
-					// or command + what being completed + what before it
-					var args []string = make([]string, 0, 4)
-					for {
-						if lastSpaceIdx == -1 {
-							break
-						}
-						arg := curValue[lastSpaceIdx+1:]
-						if arg != "" {
-							args = append([]string{arg}, args...)
-						}
-						curValue = curValue[:lastSpaceIdx]
-						lastSpaceIdx = strings.LastIndex(curValue, string(SPACE))
+					curWord := curValue[lastSpaceIdx+1:]
+					prevSpaceIdx := strings.LastIndex(curValue[:lastSpaceIdx], string(SPACE))
+					var prevWord string
+					if prevSpaceIdx == -1 {
+						prevWord = command
+					} else {
+						prevWord = curValue[prevSpaceIdx+1 : lastSpaceIdx]
 					}
-					// reorder and filter args to spread in the .Command() with corect order
-					if len(args) > 1 {
-						// if have more than 1 arg, means have at least 2, so can do the swap
-						args[0], args[1] = args[len(args)-1], args[len(args)-2]
-						args = args[:1]
-					}
-					cmd := exec.Command(script, append([]string{command}, args...)...)
+					cmd := exec.Command(script, command, curWord, prevWord)
 					result, err := cmd.Output()
 					trimmed := strings.TrimRight(string(result), "\n")
 					if err != nil || trimmed == "" {
@@ -297,8 +284,8 @@ func ReadInputs() (string, error) {
 						_printUserInput(strBuilder.String())
 						continue
 					}
-					strBuilder.WriteString(trimmed)
-					strBuilder.WriteString(string(SPACE))
+					strBuilder.Reset()
+					strBuilder.WriteString(curValue[:lastSpaceIdx+1] + trimmed + string(SPACE))
 					_printUserInput(strBuilder.String())
 					continue
 				}

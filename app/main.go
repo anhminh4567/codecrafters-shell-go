@@ -170,6 +170,13 @@ func Run() {
 	// complete command
 	if strings.HasPrefix(command, CompleteCommand) {
 		for i, arg := range args {
+			if arg == "-r" {
+				if i+1 < len(args) {
+					cmdName := args[i+1]
+					delete(CompletionRegistry, cmdName)
+				}
+				return
+			}
 			if arg == "-C" {
 				if i+2 < len(args) {
 					script := args[i+1]

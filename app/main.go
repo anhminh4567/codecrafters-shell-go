@@ -59,6 +59,7 @@ var BuiltInAutoCompleteCommandMap = map[string]string{
 	"complete": CompleteCommand + string(SPACE),
 }
 var AutoCompleteCommandMap = make(map[string]string)
+var CompletionRegistry = make(map[string]string) // command -> script path
 var stdout = os.Stdout
 var stderr = os.Stderr
 var IsTabPressed = false
@@ -165,14 +166,27 @@ func Run() {
 		return
 	}
 
-	// type complete
+	// complete command
 	if strings.HasPrefix(command, CompleteCommand) {
 		for i, arg := range args {
+			if arg == "-C" {
+				if i+2 < len(args) {
+					script := args[i+1]
+					cmdName := args[i+2]
+					CompletionRegistry[cmdName] = script
+				}
+				return
+			}
 			if arg == "-p" {
 				if i+1 < len(args) {
-					fmt.Fprintf(os.Stderr, "complete: %s: no completion specification\n", args[i+1])
+					cmdName := args[i+1]
+					if script, ok := CompletionRegistry[cmdName]; ok {
+						fmt.Printf("complete -C '%s' %s\n", script, cmdName)
+					} else {
+						fmt.Fprintf(os.Stderr, "complete: %s: no completion specification\n", cmdName)
+					}
 				} else {
-					fmt.Fprintln(os.Stderr, "complete: usage error: -p requires a command name")
+					//fmt.Fprintln(os.Stderr, "complete: usage error: -p requires a command name")
 				}
 				return
 			}
@@ -601,4 +615,12 @@ func _isExecutable(entry os.DirEntry) bool {
 		return isAllowExecute
 	}
 	return false
+}
+func _isFlagArgument(arg string) bool {
+	return strings.HasPrefix(arg, "-")
+}
+
+type CommandFlag struct {
+	RequireValue bool
+	Value        string
 }

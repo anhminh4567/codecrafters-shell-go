@@ -24,8 +24,7 @@ const MessageIsBuiltInShellType = " is a shell builtin"
 const MessageNotIsBuiltInShellType = ": not found"
 const MessageNoSuchDirectory = ": No such file or directory"
 const ExitCommand = "exit"
-
-// const EchoCommand = "echo" // replace by real command later in impl, codecrafter use more complex case like -ne , etc, this is not enough, just keep for reference
+const EchoCommand = "echo"
 const TypeCommand = "type"
 const PwdCommand = "pwd"
 const CdCommand = "cd"
@@ -37,7 +36,7 @@ const (
 	CurrentUserDirectory = "~"
 )
 
-var MyShellBuiltinCommands = []string{ExitCommand, TypeCommand, PwdCommand, CdCommand}
+var MyShellBuiltinCommands = []string{ExitCommand, TypeCommand, PwdCommand, CdCommand, EchoCommand}
 var StdOutRedirects = []string{">", "1>"}
 var StdErrRedirects = []string{"2>"}
 var StdOutAppend = []string{">>", "1>>"}
@@ -52,9 +51,9 @@ var DoubleQuote = '"'
 var Slash = '\\'
 var CompleteCommand = "complete"
 var JobsCommand = "jobs"
-var BuiltInCommands = []string{ExitCommand, TypeCommand, PwdCommand, CdCommand, CompleteCommand, JobsCommand}
+var BuiltInCommands = []string{ExitCommand, EchoCommand, TypeCommand, PwdCommand, CdCommand, CompleteCommand, JobsCommand}
 var BuiltInAutoCompleteCommandMap = map[string]string{
-	//"echo":     EchoCommand + string(SPACE),
+	"echo":     EchoCommand + string(SPACE),
 	"exit":     ExitCommand + string(SPACE),
 	"pwd":      PwdCommand + string(SPACE),
 	"cd":       CdCommand + string(SPACE),

@@ -265,6 +265,21 @@ func ReadInputs() (string, error) {
 			isCommandCompletion := lastSpaceIdx == -1
 
 			if !isCommandCompletion {
+				command := curValue[:lastSpaceIdx]
+				if script, ok := CompletionRegistry[command]; ok {
+					cmd := exec.Command(script)
+					result, err := cmd.Output()
+					if err != nil {
+						fmt.Print(ShellSpecialCode.BellChar)
+						_printUserInput(strBuilder.String())
+						continue
+					}
+					strResult := string(result)
+					strBuilder.WriteString(strResult)
+					_printUserInput(strBuilder.String())
+					continue
+				}
+				// File path auto complete if the command is not in the Completer map
 				fileMatches := make([]string, 0, 4)
 				pathSegment := curValue[lastSpaceIdx+1:]
 				var pathPrefix string
@@ -618,9 +633,4 @@ func _isExecutable(entry os.DirEntry) bool {
 }
 func _isFlagArgument(arg string) bool {
 	return strings.HasPrefix(arg, "-")
-}
-
-type CommandFlag struct {
-	RequireValue bool
-	Value        string
 }

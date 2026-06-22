@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/codecrafters-io/shell-starter-go/app/KeyStroke"
@@ -277,6 +278,11 @@ func ReadInputs() (string, error) {
 						prevWord = curValue[prevSpaceIdx+1 : lastSpaceIdx]
 					}
 					cmd := exec.Command(script, command, curWord, prevWord)
+					COMP_ENVs := []string{
+						"COMP_LINE=" + curValue,
+						"COMP_POINT=" + strconv.Itoa(len(curValue)),
+					}
+					cmd.Env = append(os.Environ(), COMP_ENVs...)
 					result, err := cmd.Output()
 					trimmed := strings.TrimRight(string(result), "\n")
 					if err != nil || trimmed == "" {

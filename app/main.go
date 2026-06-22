@@ -283,7 +283,7 @@ func ReadInputs() (string, error) {
 					// reorder and filter args to spread in the .Command() with corect order
 					if len(args) > 1 {
 						// if have more than 1 arg, means have at least 2, so can do the swap
-						args[1], args[len(args)-1] = args[len(args)-1], args[1]
+						args[0], args[1] = args[len(args)-1], args[len(args)-2]
 						args = args[:1]
 					}
 

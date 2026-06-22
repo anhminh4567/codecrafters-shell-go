@@ -37,7 +37,7 @@ const (
 	CurrentUserDirectory = "~"
 )
 
-var MyShellBuiltinCommands = []string{ExitCommand, TypeCommand, PwdCommand, CdCommand, EchoCommand}
+var MyShellBuiltinCommands = []string{ExitCommand, TypeCommand, PwdCommand, CdCommand}
 var StdOutRedirects = []string{">", "1>"}
 var StdErrRedirects = []string{"2>"}
 var StdOutAppend = []string{">>", "1>>"}

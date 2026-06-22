@@ -50,7 +50,8 @@ var SingleQuote = '\''
 var DoubleQuote = '"'
 var Slash = '\\'
 var CompleteCommand = "complete"
-var BuiltInCommands = []string{ExitCommand, EchoCommand, TypeCommand, PwdCommand, CdCommand, CompleteCommand}
+var JobsCommand = "jobs"
+var BuiltInCommands = []string{ExitCommand, EchoCommand, TypeCommand, PwdCommand, CdCommand, CompleteCommand, JobsCommand}
 var BuiltInAutoCompleteCommandMap = map[string]string{
 	"echo":     EchoCommand + string(SPACE),
 	"exit":     ExitCommand + string(SPACE),
@@ -58,6 +59,7 @@ var BuiltInAutoCompleteCommandMap = map[string]string{
 	"cd":       CdCommand + string(SPACE),
 	"type":     TypeCommand + string(SPACE),
 	"complete": CompleteCommand + string(SPACE),
+	"jobs":     JobsCommand + string(SPACE),
 }
 var AutoCompleteCommandMap = make(map[string]string)
 var CompletionRegistry = make(map[string]string) // command -> script path

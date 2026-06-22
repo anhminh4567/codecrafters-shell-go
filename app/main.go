@@ -24,7 +24,8 @@ const MessageIsBuiltInShellType = " is a shell builtin"
 const MessageNotIsBuiltInShellType = ": not found"
 const MessageNoSuchDirectory = ": No such file or directory"
 const ExitCommand = "exit"
-const EchoCommand = "echo"
+
+// const EchoCommand = "echo" // replace by real command later in impl, codecrafter use more complex case like -ne , etc, this is not enough, just keep for reference
 const TypeCommand = "type"
 const PwdCommand = "pwd"
 const CdCommand = "cd"
@@ -51,9 +52,9 @@ var DoubleQuote = '"'
 var Slash = '\\'
 var CompleteCommand = "complete"
 var JobsCommand = "jobs"
-var BuiltInCommands = []string{ExitCommand, EchoCommand, TypeCommand, PwdCommand, CdCommand, CompleteCommand, JobsCommand}
+var BuiltInCommands = []string{ExitCommand, TypeCommand, PwdCommand, CdCommand, CompleteCommand, JobsCommand}
 var BuiltInAutoCompleteCommandMap = map[string]string{
-	"echo":     EchoCommand + string(SPACE),
+	//"echo":     EchoCommand + string(SPACE),
 	"exit":     ExitCommand + string(SPACE),
 	"pwd":      PwdCommand + string(SPACE),
 	"cd":       CdCommand + string(SPACE),
@@ -144,6 +145,8 @@ func Run() {
 	// start checking command section
 	if isBackground {
 		cmd := exec.Command(command, args...)
+		cmd.Stdout = os.Stdout
+		cmd.Stderr = os.Stderr
 		err = cmd.Start()
 		if err == nil {
 			GlobalJobCounter++
@@ -160,12 +163,14 @@ func _matchCommands(command string, args []string) error {
 	if strings.EqualFold(command, ExitCommand) {
 		os.Exit(0)
 	}
-	// echo command
-	if strings.HasPrefix(command, EchoCommand) {
-		tobePrintedContent := strings.Join(args, " ")
-		fmt.Println(tobePrintedContent)
-		return nil
-	}
+	// replace with the actual command, codecrafter use more complex case
+	// like -ne , etc, this is not enough
+	// // echo command
+	// if strings.HasPrefix(command, EchoCommand) {
+	// 	tobePrintedContent := strings.Join(args, " ")
+	// 	fmt.Println(tobePrintedContent)
+	// 	return nil
+	// }
 	// pwd command
 	if strings.HasPrefix(command, PwdCommand) {
 		wd, _ := os.Getwd()

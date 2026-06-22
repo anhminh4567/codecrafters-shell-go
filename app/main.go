@@ -242,6 +242,9 @@ func _matchCommands(command string, args []string) error {
 			firstJob = job
 			break
 		}
+		if firstJob == (Job{}) {
+			return nil
+		}
 		fmt.Fprintf(os.Stdout, "[%s]+  %s                 %s\n", strconv.Itoa(firstJob.ID), firstJob.Status, firstJob.Command)
 		return nil
 	}

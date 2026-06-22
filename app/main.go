@@ -66,6 +66,7 @@ var CompletionRegistry = make(map[string]string) // command -> script path
 var stdout = os.Stdout
 var stderr = os.Stderr
 var IsTabPressed = false
+var GlobalJobCounter = 0
 
 func init() {
 	// setup autoComplete map
@@ -135,7 +136,27 @@ func Run() {
 		}
 		//fmt.Fprintf(stderr, "DEBUG: stdOp=%q fileName=%q\n", stdOp, fileName)
 	}
+	var isBackground = false
+	if len(args) > 0 && args[len(args)-1] == "&" {
+		isBackground = true
+		args = args[:len(args)-1]
+	}
 	// start checking command section
+	if isBackground {
+		cmd := exec.Command(command, args...)
+		err = cmd.Start()
+		if err == nil {
+			GlobalJobCounter++
+			fmt.Printf("[%d] %d\n", GlobalJobCounter, cmd.Process.Pid)
+		}
+		return
+	} else {
+		err = _matchCommands(command, args)
+	}
+
+}
+
+func _matchCommands(command string, args []string) error {
 	if strings.EqualFold(command, ExitCommand) {
 		os.Exit(0)
 	}
@@ -143,13 +164,13 @@ func Run() {
 	if strings.HasPrefix(command, EchoCommand) {
 		tobePrintedContent := strings.Join(args, " ")
 		fmt.Println(tobePrintedContent)
-		return
+		return nil
 	}
 	// pwd command
 	if strings.HasPrefix(command, PwdCommand) {
 		wd, _ := os.Getwd()
 		fmt.Println(wd)
-		return
+		return nil
 	}
 	// cd command
 	if strings.HasPrefix(command, CdCommand) {
@@ -159,14 +180,14 @@ func Run() {
 				fmt.Println("Error getting user home directory. Do nothing")
 			} else {
 				_ = os.Chdir(home)
-				return
+				return nil
 			}
 		}
-		err = os.Chdir(args[0])
+		err := os.Chdir(args[0])
 		if err != nil {
 			fmt.Println(command + ": " + args[0] + MessageNoSuchDirectory)
 		}
-		return
+		return nil
 	}
 
 	// complete command
@@ -177,7 +198,7 @@ func Run() {
 					cmdName := args[i+1]
 					delete(CompletionRegistry, cmdName)
 				}
-				return
+				return nil
 			}
 			if arg == "-C" {
 				if i+2 < len(args) {
@@ -185,7 +206,7 @@ func Run() {
 					cmdName := args[i+2]
 					CompletionRegistry[cmdName] = script
 				}
-				return
+				return nil
 			}
 			if arg == "-p" {
 				if i+1 < len(args) {
@@ -198,14 +219,13 @@ func Run() {
 				} else {
 					//fmt.Fprintln(os.Stderr, "complete: usage error: -p requires a command name")
 				}
-				return
+				return nil
 			}
 		}
-		return
 	}
 	// jobs command
 	if strings.HasPrefix(command, JobsCommand) {
-		return
+		return nil
 	}
 	// type command
 	if strings.HasPrefix(command, TypeCommand) {
@@ -218,16 +238,17 @@ func Run() {
 		} else {
 			fmt.Println(tobeCheckCommand + " is " + path)
 		}
-		return
+		return nil
 	}
 	if _, err := exec.LookPath(command); err == nil {
 		cmd := exec.Command(command, args...)
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr
 		_ = cmd.Run()
-		return
+		return nil
 	}
 	fmt.Println(command + MessageCommandNotFound)
+	return nil
 	// this should be resolved using defer () by refactor all these shit into a method in for loop
 	// at least split the parse token and eval command
 }

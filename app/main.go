@@ -203,7 +203,10 @@ func Run() {
 		}
 		return
 	}
-
+	// jobs command
+	if strings.HasPrefix(command, JobsCommand) {
+		return
+	}
 	// type command
 	if strings.HasPrefix(command, TypeCommand) {
 		tobeCheckCommand := args[0]

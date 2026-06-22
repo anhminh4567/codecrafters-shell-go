@@ -267,14 +267,16 @@ func ReadInputs() (string, error) {
 			if !isCommandCompletion {
 				command := curValue[:lastSpaceIdx]
 				if script, ok := CompletionRegistry[command]; ok {
+					//curWord := curValue[lastSpaceIdx+1:]
 					cmd := exec.Command(script)
 					result, err := cmd.Output()
-					if err != nil {
+					trimmed := strings.TrimRight(string(result), "\n")
+					if err != nil || trimmed == "" {
 						fmt.Print(ShellSpecialCode.BellChar)
 						_printUserInput(strBuilder.String())
 						continue
 					}
-					strBuilder.WriteString(strings.TrimRight(string(result), "\n"))
+					strBuilder.WriteString(trimmed)
 					strBuilder.WriteString(string(SPACE))
 					_printUserInput(strBuilder.String())
 					continue

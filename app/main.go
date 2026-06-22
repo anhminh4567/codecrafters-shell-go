@@ -242,7 +242,7 @@ func _matchCommands(command string, args []string) error {
 			firstJob = job
 			break
 		}
-		fmt.Fprintf(os.Stdout, "[%s]+  %s                 %s\n", strconv.Itoa(firstJob.ID), strconv.Itoa(firstJob.Pid), firstJob.Command)
+		fmt.Fprintf(os.Stdout, "[%s]+  %s                 %s\n", strconv.Itoa(firstJob.ID), strconv.Itoa(int(firstJob.Status)), firstJob.Command)
 		return nil
 	}
 	// type command

@@ -68,7 +68,7 @@ var stdout = os.Stdout
 var stderr = os.Stderr
 var IsTabPressed = false
 var GlobalJobCounter = 0
-var GlobalJobs = make(map[string]Job)
+var GlobalJobs = make(map[string]*Job)
 
 func init() {
 	// setup autoComplete map
@@ -159,17 +159,16 @@ func Run() {
 				InitDate: time.Now(),
 			}
 			jobId := strconv.Itoa(GlobalJobCounter)
-			GlobalJobs[jobId] = job
+			GlobalJobs[jobId] = &job
 			fmt.Printf("[%d] %d\n", GlobalJobCounter, cmd.Process.Pid)
 			go func(jobKey string) {
 				err := cmd.Wait()
-				if job, ok := GlobalJobs[jobKey]; ok {
+				if j, ok := GlobalJobs[jobKey]; ok {
 					if err != nil {
-						job.Status = Error
+						j.Status = Error
 					} else {
-						job.Status = Done
+						j.Status = Done
 					}
-					job.Status = Done
 				}
 			}(jobId)
 		}
@@ -251,35 +250,39 @@ func _matchCommands(command string, args []string) error {
 	}
 	// jobs command
 	if strings.HasPrefix(command, JobsCommand) {
-		var firstMostRecentJob Job
-		var secondMostRecentJob Job
+		var firstMostRecentJob *Job
+		var secondMostRecentJob *Job
 		jobArray := slices.Collect(maps.Values(GlobalJobs))
 		if len(jobArray) == 0 {
 			return nil
 		}
-		firstMostRecentJob = slices.MaxFunc(jobArray, func(a, b Job) int {
+		firstMostRecentJob = slices.MaxFunc(jobArray, func(a, b *Job) int {
 			return a.InitDate.UTC().Nanosecond() - b.InitDate.UTC().Nanosecond()
 		})
-		if firstMostRecentJob != (Job{}) {
-			remainingJobs := slices.DeleteFunc(jobArray, func(job Job) bool {
+		if firstMostRecentJob != nil {
+			remainingJobs := slices.DeleteFunc(jobArray, func(job *Job) bool {
 				return job.ID == firstMostRecentJob.ID
 			})
 			if len(remainingJobs) > 0 {
-				secondMostRecentJob = slices.MaxFunc(remainingJobs, func(a, b Job) int {
+				secondMostRecentJob = slices.MaxFunc(remainingJobs, func(a, b *Job) int {
 					return a.InitDate.UTC().Nanosecond() - b.InitDate.UTC().Nanosecond()
 				})
 			}
 		}
 
-		for _, job := range slices.SortedFunc(maps.Values(GlobalJobs), func(a, b Job) int {
+		for _, job := range slices.SortedFunc(maps.Values(GlobalJobs), func(a, b *Job) int {
 			return a.InitDate.UTC().Nanosecond() - b.InitDate.UTC().Nanosecond()
 		}) {
+			displayCmd := job.Command
+			if job.Status == Done {
+				displayCmd = strings.TrimSuffix(displayCmd, " &")
+			}
 			if job.ID == firstMostRecentJob.ID {
-				fmt.Fprintf(os.Stdout, "[%s]+  %s                 %s\n", strconv.Itoa(job.ID), job.Status, job.Command)
-			} else if secondMostRecentJob != (Job{}) && job.ID == secondMostRecentJob.ID {
-				fmt.Fprintf(os.Stdout, "[%s]-  %s                 %s\n", strconv.Itoa(job.ID), job.Status, job.Command)
+				fmt.Fprintf(os.Stdout, "[%s]+  %s                 %s\n", strconv.Itoa(job.ID), job.Status, displayCmd)
+			} else if secondMostRecentJob != nil && job.ID == secondMostRecentJob.ID {
+				fmt.Fprintf(os.Stdout, "[%s]-  %s                 %s\n", strconv.Itoa(job.ID), job.Status, displayCmd)
 			} else {
-				fmt.Fprintf(os.Stdout, "[%s]   %s                 %s\n", strconv.Itoa(job.ID), job.Status, job.Command)
+				fmt.Fprintf(os.Stdout, "[%s]   %s                 %s\n", strconv.Itoa(job.ID), job.Status, displayCmd)
 			}
 			if job.Status == Done {
 				delete(GlobalJobs, strconv.Itoa(job.ID))

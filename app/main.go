@@ -160,6 +160,14 @@ func Run() {
 			}
 			GlobalJobs[strconv.Itoa(GlobalJobCounter)] = job
 			fmt.Printf("[%d] %d\n", GlobalJobCounter, cmd.Process.Pid)
+			go func() {
+				err := cmd.Wait()
+				if err != nil {
+					job.Status = Error
+				} else {
+					job.Status = Done
+				}
+			}()
 		}
 		return
 	} else {
@@ -268,6 +276,9 @@ func _matchCommands(command string, args []string) error {
 				fmt.Fprintf(os.Stdout, "[%s]-  %s                 %s\n", strconv.Itoa(job.ID), job.Status, job.Command)
 			} else {
 				fmt.Fprintf(os.Stdout, "[%s]   %s                 %s\n", strconv.Itoa(job.ID), job.Status, job.Command)
+			}
+			if job.Status == Done {
+				delete(GlobalJobs, strconv.Itoa(job.ID))
 			}
 		}
 
@@ -769,8 +780,8 @@ type Job struct {
 type JobStatus string
 
 const (
-	Running   JobStatus = "Running"
-	Stopped   JobStatus = "Stopped"
-	Completed JobStatus = "Completed"
-	Error     JobStatus = "Error"
+	Running JobStatus = "Running"
+	Stopped JobStatus = "Stopped"
+	Done    JobStatus = "Done"
+	Error   JobStatus = "Error"
 )

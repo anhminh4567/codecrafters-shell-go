@@ -254,7 +254,9 @@ func _matchCommands(command string, args []string) error {
 			})
 		}
 
-		for _, job := range GlobalJobs {
+		for _, job := range slices.SortedFunc(maps.Values(GlobalJobs), func(a, b Job) int {
+			return a.InitDate.UTC().Nanosecond() - b.InitDate.UTC().Nanosecond()
+		}) {
 			if job.ID == firstMostRecentJob.ID {
 				fmt.Fprintf(os.Stdout, "[%s]+  %s                 %s\n", strconv.Itoa(job.ID), job.Status, job.Command)
 			} else if secondMostRecentJob != (Job{}) && job.ID == secondMostRecentJob.ID {

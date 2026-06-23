@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/codecrafters-io/shell-starter-go/app/KeyStroke"
 	"github.com/codecrafters-io/shell-starter-go/app/ShellSpecialCode"
@@ -151,10 +152,11 @@ func Run() {
 		if err == nil {
 			GlobalJobCounter++
 			job := Job{
-				ID:      GlobalJobCounter,
-				Command: strings.Join(append([]string{command}, args...), " "),
-				Pid:     cmd.Process.Pid,
-				Status:  Running,
+				ID:       GlobalJobCounter,
+				Command:  strings.Join(append([]string{command}, args...), " "),
+				Pid:      cmd.Process.Pid,
+				Status:   Running,
+				InitDate: time.Now(),
 			}
 			GlobalJobs[command] = job
 			fmt.Printf("[%d] %d\n", GlobalJobCounter, cmd.Process.Pid)
@@ -237,15 +239,31 @@ func _matchCommands(command string, args []string) error {
 	}
 	// jobs command
 	if strings.HasPrefix(command, JobsCommand) {
-		var firstJob Job
+		var firstMostRecentJob Job
+		var secondMostRecentJob Job
+		jobArray := slices.Collect(maps.Values(GlobalJobs))
+		firstMostRecentJob = slices.MaxFunc(jobArray, func(a, b Job) int {
+			return a.InitDate.UTC().Nanosecond() - b.InitDate.UTC().Nanosecond()
+		})
+		if firstMostRecentJob != (Job{}) {
+			slices.DeleteFunc(jobArray, func(job Job) bool {
+				return job.ID == firstMostRecentJob.ID
+			})
+			secondMostRecentJob = slices.MaxFunc(jobArray, func(a, b Job) int {
+				return a.InitDate.UTC().Nanosecond() - b.InitDate.UTC().Nanosecond()
+			})
+		}
+
 		for _, job := range GlobalJobs {
-			firstJob = job
-			break
+			if job.ID == firstMostRecentJob.ID {
+				fmt.Fprintf(os.Stdout, "[%s]+  %s                 %s\n", strconv.Itoa(job.ID), job.Status, job.Command)
+			} else if secondMostRecentJob != (Job{}) && job.ID == secondMostRecentJob.ID {
+				fmt.Fprintf(os.Stdout, "[%s]-  %s                 %s\n", strconv.Itoa(job.ID), job.Status, job.Command)
+			} else {
+				fmt.Fprintf(os.Stdout, "[%s]   %s                 %s\n", strconv.Itoa(job.ID), job.Status, job.Command)
+			}
 		}
-		if firstJob == (Job{}) {
-			return nil
-		}
-		fmt.Fprintf(os.Stdout, "[%s]+  %s                 %s\n", strconv.Itoa(firstJob.ID), firstJob.Status, firstJob.Command)
+
 		return nil
 	}
 	// type command
@@ -734,10 +752,11 @@ func _isFlagArgument(arg string) bool {
 }
 
 type Job struct {
-	ID      int
-	Command string
-	Pid     int
-	Status  JobStatus
+	ID       int
+	Command  string
+	Pid      int
+	Status   JobStatus
+	InitDate time.Time
 }
 
 type JobStatus string

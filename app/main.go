@@ -94,12 +94,7 @@ func main() {
 }
 
 func CheckBackgroundJobs() {
-	for jobId, job := range GlobalJobs {
-		if job.Status == Done || job.Status == Error {
-			fmt.Fprintf(os.Stdout, "\r\n[%d] %s                 %s\n", job.ID, job.Status, job.Command)
-			delete(GlobalJobs, jobId)
-		}
-	}
+	_ = _printAndDeleteDoneJob()
 }
 
 func Run() {
@@ -260,43 +255,9 @@ func _matchCommands(command string, args []string) error {
 	}
 	// jobs command
 	if strings.HasPrefix(command, JobsCommand) {
-		var firstMostRecentJob *Job
-		var secondMostRecentJob *Job
-		jobArray := slices.Collect(maps.Values(GlobalJobs))
-		if len(jobArray) == 0 {
-			return nil
-		}
-		firstMostRecentJob = slices.MaxFunc(jobArray, func(a, b *Job) int {
-			return a.InitDate.UTC().Nanosecond() - b.InitDate.UTC().Nanosecond()
-		})
-		if firstMostRecentJob != nil {
-			remainingJobs := slices.DeleteFunc(jobArray, func(job *Job) bool {
-				return job.ID == firstMostRecentJob.ID
-			})
-			if len(remainingJobs) > 0 {
-				secondMostRecentJob = slices.MaxFunc(remainingJobs, func(a, b *Job) int {
-					return a.InitDate.UTC().Nanosecond() - b.InitDate.UTC().Nanosecond()
-				})
-			}
-		}
-
-		for _, job := range slices.SortedFunc(maps.Values(GlobalJobs), func(a, b *Job) int {
-			return a.InitDate.UTC().Nanosecond() - b.InitDate.UTC().Nanosecond()
-		}) {
-			displayCmd := job.Command
-			if job.Status == Done {
-				displayCmd = strings.TrimSuffix(displayCmd, " &")
-			}
-			if job.ID == firstMostRecentJob.ID {
-				fmt.Fprintf(os.Stdout, "[%s]+  %s                 %s\n", strconv.Itoa(job.ID), job.Status, displayCmd)
-			} else if secondMostRecentJob != nil && job.ID == secondMostRecentJob.ID {
-				fmt.Fprintf(os.Stdout, "[%s]-  %s                 %s\n", strconv.Itoa(job.ID), job.Status, displayCmd)
-			} else {
-				fmt.Fprintf(os.Stdout, "[%s]   %s                 %s\n", strconv.Itoa(job.ID), job.Status, displayCmd)
-			}
-			if job.Status == Done {
-				delete(GlobalJobs, strconv.Itoa(job.ID))
-			}
+		err := _printAndDeleteDoneJob()
+		if err != nil {
+			return err
 		}
 
 		return nil
@@ -325,6 +286,48 @@ func _matchCommands(command string, args []string) error {
 	return nil
 	// this should be resolved using defer () by refactor all these shit into a method in for loop
 	// at least split the parse token and eval command
+}
+
+func _printAndDeleteDoneJob() error {
+	var firstMostRecentJob *Job
+	var secondMostRecentJob *Job
+	jobArray := slices.Collect(maps.Values(GlobalJobs))
+	if len(jobArray) == 0 {
+		return nil
+	}
+	firstMostRecentJob = slices.MaxFunc(jobArray, func(a, b *Job) int {
+		return a.InitDate.UTC().Nanosecond() - b.InitDate.UTC().Nanosecond()
+	})
+	if firstMostRecentJob != nil {
+		remainingJobs := slices.DeleteFunc(jobArray, func(job *Job) bool {
+			return job.ID == firstMostRecentJob.ID
+		})
+		if len(remainingJobs) > 0 {
+			secondMostRecentJob = slices.MaxFunc(remainingJobs, func(a, b *Job) int {
+				return a.InitDate.UTC().Nanosecond() - b.InitDate.UTC().Nanosecond()
+			})
+		}
+	}
+
+	for _, job := range slices.SortedFunc(maps.Values(GlobalJobs), func(a, b *Job) int {
+		return a.InitDate.UTC().Nanosecond() - b.InitDate.UTC().Nanosecond()
+	}) {
+		displayCmd := job.Command
+		if job.Status == Done {
+			displayCmd = strings.TrimSuffix(displayCmd, " &")
+		}
+		if job.ID == firstMostRecentJob.ID {
+			fmt.Fprintf(os.Stdout, "[%s]+  %s                 %s\n", strconv.Itoa(job.ID), job.Status, displayCmd)
+		} else if secondMostRecentJob != nil && job.ID == secondMostRecentJob.ID {
+			fmt.Fprintf(os.Stdout, "[%s]-  %s                 %s\n", strconv.Itoa(job.ID), job.Status, displayCmd)
+		} else {
+			fmt.Fprintf(os.Stdout, "[%s]   %s                 %s\n", strconv.Itoa(job.ID), job.Status, displayCmd)
+		}
+		if job.Status == Done {
+			delete(GlobalJobs, strconv.Itoa(job.ID))
+		}
+	}
+	return nil
 }
 
 // TODO: this shit need sum terminal raw byte process

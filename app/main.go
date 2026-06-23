@@ -67,7 +67,6 @@ var CompletionRegistry = make(map[string]string) // command -> script path
 var stdout = os.Stdout
 var stderr = os.Stderr
 var IsTabPressed = false
-var GlobalJobCounter = 0
 var GlobalJobs = make(map[string]*Job)
 
 func init() {
@@ -87,16 +86,9 @@ func main() {
 	//isNotBreak := true
 	defer ResetStd()
 	for {
-		RefreshGlobalJobCounter()
 		ResetStd()
 		Run()
 		CheckBackgroundJobs()
-	}
-}
-
-func RefreshGlobalJobCounter() {
-	if len(GlobalJobs) == 0 {
-		GlobalJobCounter = 0
 	}
 }
 
@@ -162,17 +154,17 @@ func Run() {
 		cmd.Stderr = os.Stderr
 		err = cmd.Start()
 		if err == nil {
-			GlobalJobCounter++
+			jobID := nextJobID()
 			job := Job{
-				ID:       GlobalJobCounter,
+				ID:       jobID,
 				Command:  strings.Join(append([]string{command}, args...), " ") + " &",
 				Pid:      cmd.Process.Pid,
 				Status:   Running,
 				InitDate: time.Now(),
 			}
-			jobId := strconv.Itoa(GlobalJobCounter)
+			jobId := strconv.Itoa(jobID)
 			GlobalJobs[jobId] = &job
-			fmt.Printf("[%d] %d\n", GlobalJobCounter, cmd.Process.Pid)
+			fmt.Printf("[%d] %d\n", jobID, cmd.Process.Pid)
 			go func(jobKey string) {
 				err := cmd.Wait()
 				if j, ok := GlobalJobs[jobKey]; ok {
@@ -189,6 +181,16 @@ func Run() {
 		err = _matchCommands(command, args)
 	}
 
+
+func nextJobID() int {
+	jobID := 1
+	for {
+		if _, exists := GlobalJobs[strconv.Itoa(jobID)]; !exists {
+			return jobID
+		}
+		jobID++
+	}
+}
 }
 
 func _matchCommands(command string, args []string) error {

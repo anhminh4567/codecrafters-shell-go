@@ -180,7 +180,7 @@ func Run() {
 	} else {
 		err = _matchCommands(command, args)
 	}
-
+}
 
 func nextJobID() int {
 	jobID := 1
@@ -190,7 +190,6 @@ func nextJobID() int {
 		}
 		jobID++
 	}
-}
 }
 
 func _matchCommands(command string, args []string) error {

@@ -242,16 +242,21 @@ func _matchCommands(command string, args []string) error {
 		var firstMostRecentJob Job
 		var secondMostRecentJob Job
 		jobArray := slices.Collect(maps.Values(GlobalJobs))
+		if len(jobArray) == 0 {
+			return nil
+		}
 		firstMostRecentJob = slices.MaxFunc(jobArray, func(a, b Job) int {
 			return a.InitDate.UTC().Nanosecond() - b.InitDate.UTC().Nanosecond()
 		})
 		if firstMostRecentJob != (Job{}) {
-			slices.DeleteFunc(jobArray, func(job Job) bool {
+			remainingJobs := slices.DeleteFunc(jobArray, func(job Job) bool {
 				return job.ID == firstMostRecentJob.ID
 			})
-			secondMostRecentJob = slices.MaxFunc(jobArray, func(a, b Job) int {
-				return a.InitDate.UTC().Nanosecond() - b.InitDate.UTC().Nanosecond()
-			})
+			if len(remainingJobs) > 0 {
+				secondMostRecentJob = slices.MaxFunc(remainingJobs, func(a, b Job) int {
+					return a.InitDate.UTC().Nanosecond() - b.InitDate.UTC().Nanosecond()
+				})
+			}
 		}
 
 		for _, job := range slices.SortedFunc(maps.Values(GlobalJobs), func(a, b Job) int {

@@ -94,7 +94,7 @@ func main() {
 }
 
 func CheckBackgroundJobs() {
-	_ = _printAndDeleteDoneJob()
+	_ = _printAndDeleteDoneJob(true)
 }
 
 func Run() {
@@ -255,7 +255,7 @@ func _matchCommands(command string, args []string) error {
 	}
 	// jobs command
 	if strings.HasPrefix(command, JobsCommand) {
-		err := _printAndDeleteDoneJob()
+		err := _printAndDeleteDoneJob(false)
 		if err != nil {
 			return err
 		}
@@ -288,7 +288,7 @@ func _matchCommands(command string, args []string) error {
 	// at least split the parse token and eval command
 }
 
-func _printAndDeleteDoneJob() error {
+func _printAndDeleteDoneJob(onlyDisplayDoneJobs bool) error {
 	var firstMostRecentJob *Job
 	var secondMostRecentJob *Job
 	jobArray := slices.Collect(maps.Values(GlobalJobs))
@@ -312,6 +312,12 @@ func _printAndDeleteDoneJob() error {
 	for _, job := range slices.SortedFunc(maps.Values(GlobalJobs), func(a, b *Job) int {
 		return a.InitDate.UTC().Nanosecond() - b.InitDate.UTC().Nanosecond()
 	}) {
+		if job.Status == Done {
+			delete(GlobalJobs, strconv.Itoa(job.ID))
+		}
+		if onlyDisplayDoneJobs && job.Status != Done {
+			continue
+		}
 		displayCmd := job.Command
 		if job.Status == Done {
 			displayCmd = strings.TrimSuffix(displayCmd, " &")
@@ -323,9 +329,7 @@ func _printAndDeleteDoneJob() error {
 		} else {
 			fmt.Fprintf(os.Stdout, "[%s]   %s                 %s\n", strconv.Itoa(job.ID), job.Status, displayCmd)
 		}
-		if job.Status == Done {
-			delete(GlobalJobs, strconv.Itoa(job.ID))
-		}
+
 	}
 	return nil
 }

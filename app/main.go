@@ -153,12 +153,12 @@ func Run() {
 			GlobalJobCounter++
 			job := Job{
 				ID:       GlobalJobCounter,
-				Command:  strings.Join(append([]string{command}, args...), " "),
+				Command:  strings.Join(append([]string{command}, args...), " ") + " &",
 				Pid:      cmd.Process.Pid,
 				Status:   Running,
 				InitDate: time.Now(),
 			}
-			GlobalJobs[command] = job
+			GlobalJobs[strconv.Itoa(GlobalJobCounter)] = job
 			fmt.Printf("[%d] %d\n", GlobalJobCounter, cmd.Process.Pid)
 		}
 		return

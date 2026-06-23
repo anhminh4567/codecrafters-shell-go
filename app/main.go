@@ -87,9 +87,16 @@ func main() {
 	//isNotBreak := true
 	defer ResetStd()
 	for {
+		RefreshGlobalJobCounter()
 		ResetStd()
 		Run()
 		CheckBackgroundJobs()
+	}
+}
+
+func RefreshGlobalJobCounter() {
+	if len(GlobalJobs) == 0 {
+		GlobalJobCounter = 0
 	}
 }
 

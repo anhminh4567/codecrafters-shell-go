@@ -89,6 +89,16 @@ func main() {
 	for {
 		ResetStd()
 		Run()
+		CheckBackgroundJobs()
+	}
+}
+
+func CheckBackgroundJobs() {
+	for jobId, job := range GlobalJobs {
+		if job.Status == Done || job.Status == Error {
+			fmt.Fprintf(os.Stdout, "\r\n[%d] %s                 %s\n", job.ID, job.Status, job.Command)
+			delete(GlobalJobs, jobId)
+		}
 	}
 }
 

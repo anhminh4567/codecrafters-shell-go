@@ -158,16 +158,20 @@ func Run() {
 				Status:   Running,
 				InitDate: time.Now(),
 			}
-			GlobalJobs[strconv.Itoa(GlobalJobCounter)] = job
+			jobId := strconv.Itoa(GlobalJobCounter)
+			GlobalJobs[jobId] = job
 			fmt.Printf("[%d] %d\n", GlobalJobCounter, cmd.Process.Pid)
-			go func() {
+			go func(jobKey string) {
 				err := cmd.Wait()
-				if err != nil {
-					job.Status = Error
-				} else {
+				if job, ok := GlobalJobs[jobKey]; ok {
+					if err != nil {
+						job.Status = Error
+					} else {
+						job.Status = Done
+					}
 					job.Status = Done
 				}
-			}()
+			}(jobId)
 		}
 		return
 	} else {

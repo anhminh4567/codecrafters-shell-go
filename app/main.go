@@ -517,8 +517,8 @@ func ReadInputs() (string, error) {
 			panic("error reading stdin")
 		}
 		stroke := int(buffer[0])
-		switch stroke {
-		case KeyStroke.TAB:
+
+		if KeyStroke.TAB == stroke {
 			curValue := strBuilder.String()
 			if curValue == "" {
 				fmt.Print(ShellSpecialCode.BellChar)
@@ -689,11 +689,25 @@ func ReadInputs() (string, error) {
 					IsTabPressed = true
 				}
 			}
-		case KeyStroke.ENTER:
+		} else if KeyStroke.IsUpArrow(buffer) {
+			command, ok := History.MoveUp()
+			if ok {
+				strBuilder.Reset()
+				strBuilder.WriteString(command)
+			}
+			_printUserInput(strBuilder.String())
+		} else if KeyStroke.IsDownArrow(buffer) {
+			command, ok := History.MoveDown()
+			if ok {
+				strBuilder.Reset()
+				strBuilder.WriteString(command)
+			}
+			_printUserInput(strBuilder.String())
+		} else if KeyStroke.ENTER == stroke {
 			// flush buffer and return
 			fmt.Print("\r\n")
 			return strBuilder.String(), nil
-		case KeyStroke.BACKSPACE, KeyStroke.BACKSPACE_LEGACY:
+		} else if KeyStroke.BACKSPACE == stroke || KeyStroke.BACKSPACE_LEGACY == stroke {
 			// remove last char in builder
 			curStr := strBuilder.String()
 			strBuilder.Reset()
@@ -701,9 +715,9 @@ func ReadInputs() (string, error) {
 				strBuilder.WriteString(curStr[:len(curStr)-1])
 			}
 			_printUserInput(strBuilder.String())
-		case KeyStroke.CTRL_C:
+		} else if KeyStroke.CTRL_C == stroke {
 			os.Exit(0)
-		default:
+		} else {
 			strBuilder.WriteByte(buffer[0])
 			IsTabPressed = false
 			_printUserInput(strBuilder.String())
@@ -974,10 +988,12 @@ type PipeStage struct {
 
 type HistoryStore struct {
 	Commands []string
+	Current  int
 }
 
 func (h *HistoryStore) AddCommand(command string) {
 	h.Commands = append(h.Commands, command)
+	h.Current = len(h.Commands) - 1
 }
 func (h *HistoryStore) PrintHistory(out io.Writer, limit int) {
 	start := 0
@@ -989,4 +1005,20 @@ func (h *HistoryStore) PrintHistory(out io.Writer, limit int) {
 	for i := start; i < len(h.Commands); i++ {
 		fmt.Fprintf(out, "    %d  %s\n", i+1, h.Commands[i])
 	}
+}
+func (h *HistoryStore) MoveUp() (string, bool) {
+	if len(h.Commands) == 0 {
+		return "", false
+	}
+	return h.Commands[h.Current], true
+}
+func (h *HistoryStore) MoveDown() (string, bool) {
+	if len(h.Commands) == 0 {
+		return "", false
+	}
+	if h.Current < len(h.Commands)-1 {
+		h.Current++
+		return h.Commands[h.Current], true
+	}
+	return "", false
 }

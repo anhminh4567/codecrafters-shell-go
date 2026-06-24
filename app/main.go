@@ -74,7 +74,7 @@ var stderr = os.Stderr
 var IsTabPressed = false
 var GlobalJobs = make(map[string]*Job)
 var History = &HistoryStore{
-	Commands: make([]string, 16),
+	Commands: make([]string, 0, 16),
 }
 
 func init() {
@@ -970,6 +970,6 @@ func (h *HistoryStore) AddCommand(command string) {
 }
 func (h *HistoryStore) PrintHistory(out io.Writer) {
 	for i, cmd := range h.Commands {
-		fmt.Fprintf(out, "    %d: %s\n", i+1, cmd)
+		fmt.Fprintf(out, "    %d  %s\n", i+1, cmd)
 	}
 }

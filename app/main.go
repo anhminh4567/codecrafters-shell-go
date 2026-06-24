@@ -421,7 +421,7 @@ func _printAndDeleteDoneJob(onlyDisplayDoneJobs bool, out io.Writer) error {
 		return nil
 	}
 	firstMostRecentJob = slices.MaxFunc(jobArray, func(a, b *Job) int {
-		return a.InitDate.UTC().Nanosecond() - b.InitDate.UTC().Nanosecond()
+		return a.InitDate.Compare(b.InitDate)
 	})
 	if firstMostRecentJob != nil {
 		remainingJobs := slices.DeleteFunc(jobArray, func(job *Job) bool {
@@ -429,14 +429,17 @@ func _printAndDeleteDoneJob(onlyDisplayDoneJobs bool, out io.Writer) error {
 		})
 		if len(remainingJobs) > 0 {
 			secondMostRecentJob = slices.MaxFunc(remainingJobs, func(a, b *Job) int {
-				return a.InitDate.UTC().Nanosecond() - b.InitDate.UTC().Nanosecond()
+				return a.InitDate.Compare(b.InitDate)
 			})
 		}
 	}
 
-	for _, job := range slices.SortedFunc(maps.Values(GlobalJobs), func(a, b *Job) int {
-		return a.InitDate.UTC().Nanosecond() - b.InitDate.UTC().Nanosecond()
-	}) {
+	// sort jobArray by Job ID to display in order [1], [2], [3]
+	sortedJobs := slices.SortedFunc(maps.Values(GlobalJobs), func(a, b *Job) int {
+		return a.ID - b.ID
+	})
+
+	for _, job := range sortedJobs {
 		if job.Status == Done {
 			delete(GlobalJobs, strconv.Itoa(job.ID))
 		}
@@ -454,7 +457,6 @@ func _printAndDeleteDoneJob(onlyDisplayDoneJobs bool, out io.Writer) error {
 		} else {
 			fmt.Fprintf(out, "[%s]   %s                 %s\n", strconv.Itoa(job.ID), job.Status, displayCmd)
 		}
-
 	}
 	return nil
 }

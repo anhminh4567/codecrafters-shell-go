@@ -279,8 +279,8 @@ func runPipeline(stages []*PipeStage, background bool, stdin io.Reader, stdout i
 			go func(s *PipeStage) {
 				defer wg.Done()
 				defer func() {
-					// close the write end of the outgoing pipe so the next stage gets EOF
-					if f, ok := s.Cmd.Stdout.(*os.File); ok {
+					// only close pipe write ends — never close os.Stdout (last stage writes to terminal)
+					if f, ok := s.Cmd.Stdout.(*os.File); ok && f != os.Stdout {
 						f.Close()
 					}
 				}()

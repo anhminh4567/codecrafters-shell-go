@@ -536,6 +536,10 @@ func ReadInputs() (string, error) {
 			continue
 		}
 
+		if n != 1 {
+			continue
+		}
+
 		stroke := int(buffer[0])
 
 		if KeyStroke.TAB == stroke {

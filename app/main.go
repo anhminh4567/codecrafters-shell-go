@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"maps"
 	"os"
 	"os/exec"
@@ -30,6 +31,7 @@ const TypeCommand = "type"
 const PwdCommand = "pwd"
 const CdCommand = "cd"
 const SPACE = ' '
+const PipeCommand = '|'
 const (
 	PATH                 = "PATH"
 	PathSplitter         = os.PathListSeparator
@@ -93,7 +95,7 @@ func main() {
 }
 
 func CheckBackgroundJobs() {
-	_ = _printAndDeleteDoneJob(true)
+	_ = _printAndDeleteDoneJob(true, os.Stdout)
 }
 
 func Run() {
@@ -105,81 +107,185 @@ func Run() {
 	if len(tokens) == 0 {
 		return
 	}
-	// setup per command and std shit
-	command := tokens[0]
-	var args []string
-	var stdRedirectIdx = -1
-	if len(tokens) > 1 {
-		args = tokens[1:]
-		for i, arg := range args {
-			if slices.Contains(StdOps, arg) {
-				stdRedirectIdx = i
-				break
+	// setup pipes
+	pipes := make([][]string, 0)
+	if slices.Contains(tokens, string(PipeCommand)) {
+		pipeIndices := make([]int, 0)
+		// get pipe index
+		for i, token := range tokens {
+			if token == string(PipeCommand) {
+				pipeIndices = append(pipeIndices, i)
 			}
 		}
-	}
-	if stdRedirectIdx != -1 {
-		var fileName = args[stdRedirectIdx+1]
-		var stdOp = args[stdRedirectIdx]
-		args = args[0:stdRedirectIdx]
-		// change stdout to a file
-		var file *os.File
-		if slices.Contains(StdOutRedirects, stdOp) {
-			file, err = os.OpenFile(fileName, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, os.FileMode(0666))
-			os.Stdout = file
-		} else if slices.Contains(StdErrRedirects, stdOp) {
-			file, err = os.OpenFile(fileName, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, os.FileMode(0666))
-			os.Stderr = file
-		} else if slices.Contains(StdOutAppend, stdOp) {
-			file, err = os.OpenFile(fileName, os.O_CREATE|os.O_WRONLY|os.O_APPEND, os.FileMode(0666))
-			os.Stdout = file
-		} else if slices.Contains(StdErrAppend, stdOp) {
-			file, err = os.OpenFile(fileName, os.O_CREATE|os.O_WRONLY|os.O_APPEND, os.FileMode(0666))
-			os.Stderr = file
+		start := 0
+		for _, idx := range pipeIndices {
+			pipes = append(pipes, tokens[start:idx])
+			start = idx + 1
 		}
-		if err != nil {
-			panic(err)
-		}
-		//fmt.Fprintf(stderr, "DEBUG: stdOp=%q fileName=%q\n", stdOp, fileName)
-	}
-	var isBackground = false
-	if len(args) > 0 && args[len(args)-1] == "&" {
-		isBackground = true
-		args = args[:len(args)-1]
-	}
-	// start checking command section
-	if isBackground {
-		cmd := exec.Command(command, args...)
-		cmd.Stdout = os.Stdout
-		cmd.Stderr = os.Stderr
-		err = cmd.Start()
-		if err == nil {
-			jobID := nextJobID()
-			job := Job{
-				ID:       jobID,
-				Command:  strings.Join(append([]string{command}, args...), " ") + " &",
-				Pid:      cmd.Process.Pid,
-				Status:   Running,
-				InitDate: time.Now(),
-			}
-			jobId := strconv.Itoa(jobID)
-			GlobalJobs[jobId] = &job
-			fmt.Printf("[%d] %d\n", jobID, cmd.Process.Pid)
-			go func(jobKey string) {
-				err := cmd.Wait()
-				if j, ok := GlobalJobs[jobKey]; ok {
-					if err != nil {
-						j.Status = Error
-					} else {
-						j.Status = Done
-					}
-				}
-			}(jobId)
-		}
-		return
+		pipes = append(pipes, tokens[start:])
 	} else {
-		err = _matchCommands(command, args)
+		// no pipe — treat the whole input as one segment
+		pipes = append(pipes, tokens)
 	}
+	var stages []*PipeStage
+	for _, pipeTokens := range pipes {
+		command := pipeTokens[0]
+		var args []string
+		var stdRedirectIdx = -1
+		if len(pipeTokens) > 1 {
+			args = pipeTokens[1:]
+			for i, arg := range args {
+				if slices.Contains(StdOps, arg) {
+					stdRedirectIdx = i
+					break
+				}
+			}
+		}
+		var stdoutOverride io.Writer // interface default to nil
+		var stderrOverride io.Writer
+		if stdRedirectIdx != -1 {
+			var fileName = args[stdRedirectIdx+1]
+			var stdOp = args[stdRedirectIdx]
+			args = args[0:stdRedirectIdx]
+			var file *os.File
+			if slices.Contains(StdOutRedirects, stdOp) {
+				file, err = os.OpenFile(fileName, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, os.FileMode(0666))
+				stdoutOverride = file
+			} else if slices.Contains(StdErrRedirects, stdOp) {
+				file, err = os.OpenFile(fileName, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, os.FileMode(0666))
+				stderrOverride = file
+			} else if slices.Contains(StdOutAppend, stdOp) {
+				file, err = os.OpenFile(fileName, os.O_CREATE|os.O_WRONLY|os.O_APPEND, os.FileMode(0666))
+				stdoutOverride = file
+			} else if slices.Contains(StdErrAppend, stdOp) {
+				file, err = os.OpenFile(fileName, os.O_CREATE|os.O_WRONLY|os.O_APPEND, os.FileMode(0666))
+				stderrOverride = file
+			}
+			if err != nil {
+				panic(err)
+			}
+		}
+		var stage = &PipeStage{
+			Cmd:            exec.Command(command, args...),
+			Args:           args,
+			Command:        command,
+			StdoutOverride: stdoutOverride,
+			StderrOverride: stderrOverride,
+		}
+		stages = append(stages, stage)
+	}
+	if len(stages) == 0 {
+		return
+	} else if len(stages) == 1 {
+		// ordinary case
+		stage := stages[0]
+		command := stage.Command
+		args := stage.Args
+		var isBackground = false
+		if len(args) > 0 && args[len(args)-1] == "&" {
+			isBackground = true
+			args = args[:len(args)-1]
+		}
+		// start checking command section
+		if isBackground {
+			cmd := exec.Command(command, args...)
+			cmd.Stdout = os.Stdout
+			cmd.Stderr = os.Stderr
+			err = cmd.Start()
+			if err == nil {
+				jobID := nextJobID()
+				job := Job{
+					ID:       jobID,
+					Command:  strings.Join(append([]string{command}, args...), " ") + " &",
+					Pid:      cmd.Process.Pid,
+					Status:   Running,
+					InitDate: time.Now(),
+				}
+				jobId := strconv.Itoa(jobID)
+				GlobalJobs[jobId] = &job
+				fmt.Printf("[%d] %d\n", jobID, cmd.Process.Pid)
+				go func(jobKey string) {
+					err := cmd.Wait()
+					if j, ok := GlobalJobs[jobKey]; ok {
+						if err != nil {
+							j.Status = Error
+						} else {
+							j.Status = Done
+						}
+					}
+				}(jobId)
+			}
+			return
+		} else {
+			outW := io.Writer(os.Stdout)
+			errW := io.Writer(os.Stderr)
+			if stage.StdoutOverride != nil {
+				outW = stage.StdoutOverride
+			}
+			if stage.StderrOverride != nil {
+				errW = stage.StderrOverride
+			}
+			err = executeCommand(command, args, os.Stdin, outW, errW)
+		}
+	} else {
+		// pipe case
+		err = runPipeline(stages, false, os.Stdin, os.Stdout, os.Stderr)
+	}
+}
+
+func runPipeline(stages []*PipeStage, background bool, stdin io.Reader, stdout io.Writer, stderr io.Writer) error {
+	// setup pipes between stages
+	lastidx := len(stages) - 1
+	for i := 0; i < lastidx; i++ {
+		curStage := stages[i]
+		nextStage := stages[i+1]
+		// init a pipe writer in mem (built in) (but should learn more about os.Pipe() and io.Pipe() and how to use them)
+		// learn whether a pipe hear is just a file read and writer and may "all road lead to a file"
+		r, w, err := os.Pipe()
+		if err != nil {
+			return err
+		}
+		curStage.Cmd = exec.Command(curStage.Cmd.Path, curStage.Args...)
+		curStage.Cmd.Stdout = w
+		nextStage.Cmd.Stdin = r
+		if i == 0 {
+			curStage.Cmd.Stdin = stdin
+			if curStage.StdinOverride != nil {
+				curStage.Cmd.Stdin = curStage.StdinOverride // explicit < file
+			}
+		}
+		// check override stdin (expected)
+
+		if curStage.StdoutOverride != nil {
+			curStage.Cmd.Stdout = curStage.StdoutOverride // explicit > file
+			r.Close()
+			w.Close()
+		} else {
+			if nextStage.StdinOverride != nil {
+				nextStage.Cmd.Stdin = nextStage.StdinOverride
+				r.Close()
+			}
+		}
+	}
+	stages[lastidx].Cmd.Stdout = stdout
+	stages[lastidx].Cmd.Stderr = stderr
+	for _, stage := range stages {
+		if err := stage.Cmd.Start(); err != nil {
+			return err
+		}
+	}
+	for i := 0; i < lastidx; i++ {
+		// stages[i].Cmd.Stdout is the *os.File writer end of the pipe.
+		if w, ok := stages[i].Cmd.Stdout.(*os.File); ok {
+			w.Close()
+		}
+	}
+
+	for _, stage := range stages {
+		stage.Cmd.Wait() // ignore per-stage errors for now; last stage exit code matters most
+	}
+
+	return nil
 }
 
 func nextJobID() int {
@@ -192,22 +298,19 @@ func nextJobID() int {
 	}
 }
 
-func _matchCommands(command string, args []string) error {
+func executeCommand(command string, args []string, stdin io.Reader, stdout io.Writer, stderr io.Writer) error {
 	if strings.EqualFold(command, ExitCommand) {
 		os.Exit(0)
 	}
-	// replace with the actual command, codecrafter use more complex case
-	// like -ne , etc, this is not enough
 	// echo command
 	if strings.HasPrefix(command, EchoCommand) {
-		tobePrintedContent := strings.Join(args, " ")
-		fmt.Println(tobePrintedContent)
+		fmt.Fprintln(stdout, strings.Join(args, " "))
 		return nil
 	}
 	// pwd command
 	if strings.HasPrefix(command, PwdCommand) {
 		wd, _ := os.Getwd()
-		fmt.Println(wd)
+		fmt.Fprintln(stdout, wd)
 		return nil
 	}
 	// cd command
@@ -215,7 +318,7 @@ func _matchCommands(command string, args []string) error {
 		if args[0] == "~" {
 			home, err := os.UserHomeDir()
 			if err != nil {
-				fmt.Println("Error getting user home directory. Do nothing")
+				fmt.Fprintln(stderr, "Error getting user home directory. Do nothing")
 			} else {
 				_ = os.Chdir(home)
 				return nil
@@ -223,26 +326,22 @@ func _matchCommands(command string, args []string) error {
 		}
 		err := os.Chdir(args[0])
 		if err != nil {
-			fmt.Println(command + ": " + args[0] + MessageNoSuchDirectory)
+			fmt.Fprintln(stderr, command+": "+args[0]+MessageNoSuchDirectory)
 		}
 		return nil
 	}
-
 	// complete command
 	if strings.HasPrefix(command, CompleteCommand) {
 		for i, arg := range args {
 			if arg == "-r" {
 				if i+1 < len(args) {
-					cmdName := args[i+1]
-					delete(CompletionRegistry, cmdName)
+					delete(CompletionRegistry, args[i+1])
 				}
 				return nil
 			}
 			if arg == "-C" {
 				if i+2 < len(args) {
-					script := args[i+1]
-					cmdName := args[i+2]
-					CompletionRegistry[cmdName] = script
+					CompletionRegistry[args[i+2]] = args[i+1]
 				}
 				return nil
 			}
@@ -250,12 +349,10 @@ func _matchCommands(command string, args []string) error {
 				if i+1 < len(args) {
 					cmdName := args[i+1]
 					if script, ok := CompletionRegistry[cmdName]; ok {
-						fmt.Printf("complete -C '%s' %s\n", script, cmdName)
+						fmt.Fprintf(stdout, "complete -C '%s' %s\n", script, cmdName)
 					} else {
-						fmt.Fprintf(os.Stderr, "complete: %s: no completion specification\n", cmdName)
+						fmt.Fprintf(stderr, "complete: %s: no completion specification\n", cmdName)
 					}
-				} else {
-					//fmt.Fprintln(os.Stderr, "complete: usage error: -p requires a command name")
 				}
 				return nil
 			}
@@ -263,40 +360,36 @@ func _matchCommands(command string, args []string) error {
 	}
 	// jobs command
 	if strings.HasPrefix(command, JobsCommand) {
-		err := _printAndDeleteDoneJob(false)
-		if err != nil {
-			return err
-		}
-
-		return nil
+		return _printAndDeleteDoneJob(false, stdout)
 	}
 	// type command
 	if strings.HasPrefix(command, TypeCommand) {
 		tobeCheckCommand := args[0]
-		isBuiltIn := slices.Contains(BuiltInCommands, tobeCheckCommand)
-		if isBuiltIn {
-			fmt.Println(tobeCheckCommand + MessageIsBuiltInShellType)
+		if slices.Contains(BuiltInCommands, tobeCheckCommand) {
+			fmt.Fprintln(stdout, tobeCheckCommand+MessageIsBuiltInShellType)
 		} else if path, err := exec.LookPath(tobeCheckCommand); err != nil {
-			fmt.Println(tobeCheckCommand + MessageNotIsBuiltInShellType)
+			fmt.Fprintln(stdout, tobeCheckCommand+MessageNotIsBuiltInShellType)
 		} else {
-			fmt.Println(tobeCheckCommand + " is " + path)
+			fmt.Fprintln(stdout, tobeCheckCommand+" is "+path)
 		}
 		return nil
 	}
+	// external command
 	if _, err := exec.LookPath(command); err == nil {
 		cmd := exec.Command(command, args...)
-		cmd.Stdout = os.Stdout
-		cmd.Stderr = os.Stderr
+		cmd.Stdin = stdin
+		cmd.Stdout = stdout
+		cmd.Stderr = stderr
 		_ = cmd.Run()
 		return nil
 	}
-	fmt.Println(command + MessageCommandNotFound)
+	fmt.Fprintln(stdout, command+MessageCommandNotFound)
 	return nil
 	// this should be resolved using defer () by refactor all these shit into a method in for loop
 	// at least split the parse token and eval command
 }
 
-func _printAndDeleteDoneJob(onlyDisplayDoneJobs bool) error {
+func _printAndDeleteDoneJob(onlyDisplayDoneJobs bool, out io.Writer) error {
 	var firstMostRecentJob *Job
 	var secondMostRecentJob *Job
 	jobArray := slices.Collect(maps.Values(GlobalJobs))
@@ -331,11 +424,11 @@ func _printAndDeleteDoneJob(onlyDisplayDoneJobs bool) error {
 			displayCmd = strings.TrimSuffix(displayCmd, " &")
 		}
 		if job.ID == firstMostRecentJob.ID {
-			fmt.Fprintf(os.Stdout, "[%s]+  %s                 %s\n", strconv.Itoa(job.ID), job.Status, displayCmd)
+			fmt.Fprintf(out, "[%s]+  %s                 %s\n", strconv.Itoa(job.ID), job.Status, displayCmd)
 		} else if secondMostRecentJob != nil && job.ID == secondMostRecentJob.ID {
-			fmt.Fprintf(os.Stdout, "[%s]-  %s                 %s\n", strconv.Itoa(job.ID), job.Status, displayCmd)
+			fmt.Fprintf(out, "[%s]-  %s                 %s\n", strconv.Itoa(job.ID), job.Status, displayCmd)
 		} else {
-			fmt.Fprintf(os.Stdout, "[%s]   %s                 %s\n", strconv.Itoa(job.ID), job.Status, displayCmd)
+			fmt.Fprintf(out, "[%s]   %s                 %s\n", strconv.Itoa(job.ID), job.Status, displayCmd)
 		}
 
 	}
@@ -545,7 +638,6 @@ func ReadInputs() (string, error) {
 					_printUserInput(strBuilder.String())
 					IsTabPressed = true
 				}
-
 			}
 		case KeyStroke.ENTER:
 			// flush buffer and return
@@ -817,3 +909,12 @@ const (
 	Done    JobStatus = "Done"
 	Error   JobStatus = "Error"
 )
+
+type PipeStage struct {
+	Cmd            *exec.Cmd
+	Args           []string
+	Command        string
+	StdinOverride  io.ReadCloser
+	StdoutOverride io.Writer
+	StderrOverride io.Writer
+}

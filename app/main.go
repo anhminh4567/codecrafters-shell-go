@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/codecrafters-io/shell-starter-go/app/KeyStroke"
@@ -267,22 +268,46 @@ func runPipeline(stages []*PipeStage, background bool, stdin io.Reader, stdout i
 			}
 		}
 	}
+
+	// builtin wait, goroutine
+	var wg sync.WaitGroup
 	stages[lastidx].Cmd.Stdout = stdout
 	stages[lastidx].Cmd.Stderr = stderr
 	for _, stage := range stages {
-		if err := stage.Cmd.Start(); err != nil {
-			return err
+		if _isBuiltin(stage.Command) {
+			wg.Add(1)
+			go func(s *PipeStage) {
+				defer wg.Done()
+				defer func() {
+					// close the write end of the outgoing pipe so the next stage gets EOF
+					if f, ok := s.Cmd.Stdout.(*os.File); ok {
+						f.Close()
+					}
+				}()
+				executeCommand(s.Command, s.Args, s.Cmd.Stdin, s.Cmd.Stdout, s.Cmd.Stderr)
+			}(stage)
+		} else {
+			if err := stage.Cmd.Start(); err != nil {
+				return err
+			}
 		}
+
 	}
+	// close write ends of external command pipes (builtins close their own in the goroutine)
 	for i := 0; i < lastidx; i++ {
-		// stages[i].Cmd.Stdout is the *os.File writer end of the pipe.
-		if w, ok := stages[i].Cmd.Stdout.(*os.File); ok {
-			w.Close()
+		if !_isBuiltin(stages[i].Command) {
+			if w, ok := stages[i].Cmd.Stdout.(*os.File); ok {
+				w.Close()
+			}
 		}
 	}
 
+	// wait for builtin goroutines first, then external processes
+	wg.Wait()
 	for _, stage := range stages {
-		stage.Cmd.Wait() // ignore per-stage errors for now; last stage exit code matters most
+		if !_isBuiltin(stage.Command) {
+			stage.Cmd.Wait()
+		}
 	}
 
 	return nil
@@ -891,6 +916,9 @@ func _isExecutable(entry os.DirEntry) bool {
 }
 func _isFlagArgument(arg string) bool {
 	return strings.HasPrefix(arg, "-")
+}
+func _isBuiltin(command string) bool {
+	return slices.Contains(BuiltInCommands, command)
 }
 
 type Job struct {

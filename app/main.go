@@ -518,7 +518,7 @@ func ReadInputs() (string, error) {
 		}
 
 		// Check for multi-byte sequences first (arrow keys)
-		if KeyStroke.IsUpArrow(buffer[:n]) {
+		if n == 3 && KeyStroke.IsUpArrow(buffer[:n]) {
 			command, ok := History.MoveUp()
 			if ok {
 				strBuilder.Reset()
@@ -526,7 +526,7 @@ func ReadInputs() (string, error) {
 			}
 			_printUserInput(strBuilder.String())
 			continue
-		} else if KeyStroke.IsDownArrow(buffer[:n]) {
+		} else if n == 3 && KeyStroke.IsDownArrow(buffer[:n]) {
 			command, ok := History.MoveDown()
 			if ok {
 				strBuilder.Reset()
@@ -1016,7 +1016,6 @@ func (h *HistoryStore) MoveUp() (string, bool) {
 	if len(h.Commands) == 0 {
 		return "", false
 	}
-	// If Current is beyond the array, move to the last element
 	if h.Current >= len(h.Commands) {
 		h.Current = len(h.Commands) - 1
 	} else if h.Current > 0 {
@@ -1032,6 +1031,6 @@ func (h *HistoryStore) MoveDown() (string, bool) {
 		h.Current++
 		return h.Commands[h.Current], true
 	}
-	// At the end of history, return empty string to clear the prompt
+	// return empty string to clear the prompt
 	return "", true
 }

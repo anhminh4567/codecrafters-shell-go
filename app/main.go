@@ -246,7 +246,6 @@ func runPipeline(stages []*PipeStage, background bool, stdin io.Reader, stdout i
 		if err != nil {
 			return err
 		}
-		curStage.Cmd = exec.Command(curStage.Cmd.Path, curStage.Args...)
 		curStage.Cmd.Stdout = w
 		nextStage.Cmd.Stdin = r
 		if i == 0 {

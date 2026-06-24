@@ -133,6 +133,8 @@ func Run() {
 		// no pipe — treat the whole input as one segment
 		pipes = append(pipes, tokens)
 	}
+	// add to history
+	History.AddCommand(input)
 	var stages []*PipeStage
 	for _, pipeTokens := range pipes {
 		command := pipeTokens[0]
@@ -237,7 +239,7 @@ func Run() {
 		// pipe case
 		err = runPipeline(stages, false, os.Stdin, os.Stdout, os.Stderr)
 	}
-	History.AddCommand(input)
+
 }
 
 func runPipeline(stages []*PipeStage, background bool, stdin io.Reader, stdout io.Writer, stderr io.Writer) error {

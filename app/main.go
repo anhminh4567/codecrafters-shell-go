@@ -508,14 +508,34 @@ func ReadInputs() (string, error) {
 			panic("error restoring terminal state")
 		}
 	}(int(os.Stdin.Fd()), oldState)
-	// buffer size =1 since each key stroke is 1 byte (maybe)
-	buffer := make([]byte, 1)
+	// buffer size =3 to handle arrow keys (escape sequences)
+	buffer := make([]byte, 3)
 	strBuilder := strings.Builder{}
 	for {
-		_, err := os.Stdin.Read(buffer)
+		n, err := os.Stdin.Read(buffer)
 		if err != nil {
 			panic("error reading stdin")
 		}
+
+		// Check for multi-byte sequences first (arrow keys)
+		if KeyStroke.IsUpArrow(buffer[:n]) {
+			command, ok := History.MoveUp()
+			if ok {
+				strBuilder.Reset()
+				strBuilder.WriteString(command)
+			}
+			_printUserInput(strBuilder.String())
+			continue
+		} else if KeyStroke.IsDownArrow(buffer[:n]) {
+			command, ok := History.MoveDown()
+			if ok {
+				strBuilder.Reset()
+				strBuilder.WriteString(command)
+			}
+			_printUserInput(strBuilder.String())
+			continue
+		}
+
 		stroke := int(buffer[0])
 
 		if KeyStroke.TAB == stroke {
@@ -689,20 +709,6 @@ func ReadInputs() (string, error) {
 					IsTabPressed = true
 				}
 			}
-		} else if KeyStroke.IsUpArrow(buffer) {
-			command, ok := History.MoveUp()
-			if ok {
-				strBuilder.Reset()
-				strBuilder.WriteString(command)
-			}
-			_printUserInput(strBuilder.String())
-		} else if KeyStroke.IsDownArrow(buffer) {
-			command, ok := History.MoveDown()
-			if ok {
-				strBuilder.Reset()
-				strBuilder.WriteString(command)
-			}
-			_printUserInput(strBuilder.String())
 		} else if KeyStroke.ENTER == stroke {
 			// flush buffer and return
 			fmt.Print("\r\n")
@@ -993,7 +999,7 @@ type HistoryStore struct {
 
 func (h *HistoryStore) AddCommand(command string) {
 	h.Commands = append(h.Commands, command)
-	h.Current = len(h.Commands) - 1
+	h.Current = len(h.Commands) // Point beyond the last command (for next UP press)
 }
 func (h *HistoryStore) PrintHistory(out io.Writer, limit int) {
 	start := 0
@@ -1010,6 +1016,12 @@ func (h *HistoryStore) MoveUp() (string, bool) {
 	if len(h.Commands) == 0 {
 		return "", false
 	}
+	// If Current is beyond the array, move to the last element
+	if h.Current >= len(h.Commands) {
+		h.Current = len(h.Commands) - 1
+	} else if h.Current > 0 {
+		h.Current--
+	}
 	return h.Commands[h.Current], true
 }
 func (h *HistoryStore) MoveDown() (string, bool) {
@@ -1020,5 +1032,6 @@ func (h *HistoryStore) MoveDown() (string, bool) {
 		h.Current++
 		return h.Commands[h.Current], true
 	}
-	return "", false
+	// At the end of history, return empty string to clear the prompt
+	return "", true
 }

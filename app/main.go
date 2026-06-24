@@ -331,6 +331,7 @@ func nextJobID() int {
 }
 
 func executeCommand(command string, args []string, stdin io.Reader, stdout io.Writer, stderr io.Writer) error {
+	var err error
 	if strings.EqualFold(command, ExitCommand) {
 		os.Exit(0)
 	}
@@ -356,7 +357,7 @@ func executeCommand(command string, args []string, stdin io.Reader, stdout io.Wr
 				return nil
 			}
 		}
-		err := os.Chdir(args[0])
+		err = os.Chdir(args[0])
 		if err != nil {
 			fmt.Fprintln(stderr, command+": "+args[0]+MessageNoSuchDirectory)
 		}
@@ -397,7 +398,15 @@ func executeCommand(command string, args []string, stdin io.Reader, stdout io.Wr
 
 	// history command
 	if strings.HasPrefix(command, HistoryCommand) {
-		History.PrintHistory(stdout)
+		var limit = -1
+		if len(args) > 0 {
+			limitArgs := args[0]
+			limit, err = strconv.Atoi(limitArgs)
+			if err != nil {
+				return err
+			}
+		}
+		History.PrintHistory(stdout, limit)
 		return nil
 	}
 
@@ -970,8 +979,14 @@ type HistoryStore struct {
 func (h *HistoryStore) AddCommand(command string) {
 	h.Commands = append(h.Commands, command)
 }
-func (h *HistoryStore) PrintHistory(out io.Writer) {
-	for i, cmd := range h.Commands {
-		fmt.Fprintf(out, "    %d  %s\n", i+1, cmd)
+func (h *HistoryStore) PrintHistory(out io.Writer, limit int) {
+	start := 0
+	if limit != -1 {
+		if len(h.Commands) > limit {
+			start = len(h.Commands) - limit
+		}
+	}
+	for i := start; i < len(h.Commands); i++ {
+		fmt.Fprintf(out, "    %d  %s\n", i+1, h.Commands[i])
 	}
 }

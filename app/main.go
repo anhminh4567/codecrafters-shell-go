@@ -73,6 +73,9 @@ var stdout = os.Stdout
 var stderr = os.Stderr
 var IsTabPressed = false
 var GlobalJobs = make(map[string]*Job)
+var History = &HistoryStore{
+	Commands: make([]string, 16),
+}
 
 func init() {
 	// setup autoComplete map
@@ -234,6 +237,7 @@ func Run() {
 		// pipe case
 		err = runPipeline(stages, false, os.Stdin, os.Stdout, os.Stderr)
 	}
+	History.AddCommand(input)
 }
 
 func runPipeline(stages []*PipeStage, background bool, stdin io.Reader, stdout io.Writer, stderr io.Writer) error {
@@ -391,7 +395,8 @@ func executeCommand(command string, args []string, stdin io.Reader, stdout io.Wr
 
 	// history command
 	if strings.HasPrefix(command, HistoryCommand) {
-
+		History.PrintHistory(stdout)
+		return nil
 	}
 
 	// type command
@@ -954,4 +959,17 @@ type PipeStage struct {
 	StdinOverride  io.ReadCloser
 	StdoutOverride io.Writer
 	StderrOverride io.Writer
+}
+
+type HistoryStore struct {
+	Commands []string
+}
+
+func (h *HistoryStore) AddCommand(command string) {
+	h.Commands = append(h.Commands, command)
+}
+func (h *HistoryStore) PrintHistory(out io.Writer) {
+	for i, cmd := range h.Commands {
+		fmt.Fprintf(out, "    %d: %s\n", i+1, cmd)
+	}
 }

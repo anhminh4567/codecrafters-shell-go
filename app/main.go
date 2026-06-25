@@ -402,12 +402,20 @@ func executeCommand(command string, args []string, stdin io.Reader, stdout io.Wr
 	if strings.HasPrefix(command, HistoryCommand) {
 		var limit = -1
 		rVal := ""
+		wVal := ""
 		if len(args) > 0 {
 			for i := 0; i < len(args); i++ {
 				arg := args[i]
 				if arg == "-r" {
 					if i+1 < len(args) {
 						rVal = args[i+1]
+						i += 1
+					}
+					continue
+				}
+				if arg == "-w" {
+					if i+1 < len(args) {
+						wVal = args[i+1]
 						i += 1
 					}
 					continue
@@ -420,12 +428,9 @@ func executeCommand(command string, args []string, stdin io.Reader, stdout io.Wr
 
 		}
 		if rVal != "" {
-			fileInfo, err := os.Stat(rVal)
+			err := _isAFile(rVal)
 			if err != nil {
 				return err
-			}
-			if fileInfo.IsDir() {
-				return errors.New("history: " + rVal + ": is a directory")
 			}
 			// add file content to history
 			content, err := os.ReadFile(rVal)
@@ -438,6 +443,14 @@ func executeCommand(command string, args []string, stdin io.Reader, stdout io.Wr
 					History.AddCommand(line)
 				}
 			}
+			return nil
+		} else if wVal != "" {
+			err = _isAFile(wVal)
+			if err != nil {
+				return err
+			}
+			historyToLines := strings.Join(History.Commands, "\n") + "\n"
+			os.WriteFile(wVal, []byte(historyToLines), os.FileMode(0666))
 			return nil
 		}
 		History.PrintHistory(stdout, limit)
@@ -469,6 +482,17 @@ func executeCommand(command string, args []string, stdin io.Reader, stdout io.Wr
 	return nil
 	// this should be resolved using defer () by refactor all these shit into a method in for loop
 	// at least split the parse token and eval command
+}
+
+func _isAFile(path string) error {
+	fileInfo, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+	if fileInfo.IsDir() {
+		return errors.New(path + ": is a directory")
+	}
+	return nil
 }
 
 func _printAndDeleteDoneJob(onlyDisplayDoneJobs bool, out io.Writer) error {

@@ -445,10 +445,6 @@ func executeCommand(command string, args []string, stdin io.Reader, stdout io.Wr
 			}
 			return nil
 		} else if wVal != "" {
-			err = _isAFile(wVal)
-			if err != nil {
-				return err
-			}
 			historyToLines := strings.Join(History.Commands, "\n") + "\n"
 			os.WriteFile(wVal, []byte(historyToLines), os.FileMode(0666))
 			return nil

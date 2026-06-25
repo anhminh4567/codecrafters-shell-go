@@ -1216,9 +1216,14 @@ func (d *DeclareStore) Validate(key string) bool {
 	if len(key) == 0 {
 		return false
 	}
-	firstChar := key[0]
-	if unicode.IsDigit(rune(firstChar)) || slices.Contains(InvalidChars, rune(firstChar)) {
+	firstChar := rune(key[0])
+	if unicode.IsDigit(firstChar) {
 		return false
+	}
+	for _, char := range key {
+		if slices.Contains(InvalidChars, char) {
+			return false
+		}
 	}
 	return true
 }

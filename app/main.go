@@ -75,6 +75,7 @@ var IsTabPressed = false
 var GlobalJobs = make(map[string]*Job)
 var History = &HistoryStore{
 	Commands: make([]string, 0, 16),
+	Current:  0,
 }
 
 func init() {
@@ -516,8 +517,7 @@ func ReadInputs() (string, error) {
 		if err != nil {
 			panic("error reading stdin")
 		}
-
-		// Check for multi-byte sequences first (arrow keys)
+		//fmt.Fprintf(os.Stderr, "\r\n n=%d, bytes=%v\r\n", n, buffer[:n])
 		if n == 3 && KeyStroke.IsUpArrow(buffer[:n]) {
 			command, ok := History.MoveUp()
 			if ok {

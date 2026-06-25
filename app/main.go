@@ -130,7 +130,7 @@ func CheckBackgroundJobs() {
 func expandVariables(tokens []string) []string {
 	expanded := make([]string, 0, len(tokens))
 	for _, token := range tokens {
-		if strings.HasPrefix(token, "$") {
+		if strings.Contains(token, "$") {
 			expandedToken := expandToken(token)
 			expanded = append(expanded, expandedToken)
 		} else {

@@ -517,9 +517,9 @@ func ReadInputs() (string, error) {
 		if err != nil {
 			panic("error reading stdin")
 		}
-		//fmt.Fprintf(os.Stderr, "\r\n[DEBUG] n=%d, bytes=%v\r\n", n, buffer[:n])
+		fmt.Fprintf(os.Stderr, "\r\n[DEBUG] n=%d, bytes=%v\r\n", n, buffer[:n])
 		if n == 3 && KeyStroke.IsUpArrow(buffer[:n]) {
-			//fmt.Fprintf(os.Stderr, "[DEBUG] UP detected, history len=%d, current=%d\r\n", len(History.Commands), History.Current)
+			fmt.Fprintf(os.Stderr, "[DEBUG] UP detected, history len=%d, current=%d\r\n", len(History.Commands), History.Current)
 			command, ok := History.MoveUp()
 			//fmt.Fprintf(os.Stderr, "[DEBUG] MoveUp returned: command='%s', ok=%v, new current=%d\r\n", command, ok, History.Current)
 			if ok {

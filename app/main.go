@@ -80,6 +80,9 @@ var History = &HistoryStore{
 	Commands: make([]string, 0, 16),
 	Current:  0,
 }
+var VariableStore = &DeclareStore{
+	Variables: make(map[string]string),
+}
 
 func init() {
 	// setup autoComplete map
@@ -474,6 +477,24 @@ func executeCommand(command string, args []string, stdin io.Reader, stdout io.Wr
 	}
 	// declare command
 	if strings.HasPrefix(command, DeclareCommand) {
+		pVal := ""
+		for i := 0; i < len(args); i++ {
+			arg := args[i]
+			if arg == "-p" {
+				if i+1 < len(args) {
+					pVal = args[i+1]
+					i += 1
+				}
+				continue
+			}
+		}
+		if pVal != "" {
+			if varVal, ok := VariableStore.Get(pVal); ok {
+				fmt.Fprintln(stdout, varVal)
+			} else {
+				fmt.Fprintln(stdout, "declare: "+pVal+": not found")
+			}
+		}
 		return nil
 	}
 	// type command
@@ -1156,4 +1177,22 @@ func (h *HistoryStore) MoveDown() (string, bool) {
 	// return empty string to clear the prompt
 	return "", true
 	//return h.Commands[h.Current], true
+}
+
+type DeclareStore struct {
+	Variables map[string]string
+}
+
+func (d *DeclareStore) Set(key, value string) {
+	if d.Variables == nil {
+		d.Variables = make(map[string]string)
+	}
+	d.Variables[key] = value
+}
+func (d *DeclareStore) Get(key string) (string, bool) {
+	value, exists := d.Variables[key]
+	return value, exists
+}
+func (d *DeclareStore) Delete(key string) {
+	delete(d.Variables, key)
 }

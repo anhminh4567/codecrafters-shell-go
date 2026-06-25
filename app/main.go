@@ -466,10 +466,14 @@ func executeCommand(command string, args []string, stdin io.Reader, stdout io.Wr
 				return err
 			}
 			defer file.Close()
-			historyToLines := strings.Join(History.Commands, "\n") + "\n"
-			_, err = file.WriteString(historyToLines)
-			if err != nil {
-				return err
+			newCommands := History.Commands[History.LastAppended:]
+			if len(newCommands) > 0 {
+				historyToLines := strings.Join(newCommands, "\n") + "\n"
+				_, err = file.WriteString(historyToLines)
+				if err != nil {
+					return err
+				}
+				History.LastAppended += len(newCommands)
 			}
 			return nil
 		}
@@ -1075,8 +1079,9 @@ type PipeStage struct {
 }
 
 type HistoryStore struct {
-	Commands []string
-	Current  int
+	Commands     []string
+	Current      int
+	LastAppended int // Tracks the index of the last command appended to a file
 }
 
 func (h *HistoryStore) AddCommand(command string) {

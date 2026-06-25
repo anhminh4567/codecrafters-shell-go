@@ -102,10 +102,24 @@ func init() {
 func main() {
 	//isNotBreak := true
 	defer ResetStd()
+	defer Exit()
 	for {
 		ResetStd()
 		Run()
 		CheckBackgroundJobs()
+	}
+
+}
+
+func Exit() {
+	if histFile := os.Getenv("HISTFILE"); histFile != "" {
+		if _, err := os.Stat(histFile); err == nil {
+			// file exist, append
+			_ = History.AppendToFile(histFile)
+		} else {
+			// else write or create
+			_ = History.WriteToFile(histFile)
+		}
 	}
 }
 
@@ -455,29 +469,9 @@ func executeCommand(command string, args []string, stdin io.Reader, stdout io.Wr
 			History.LoadFromBytes(content)
 			return nil
 		} else if wVal != "" {
-			historyToLines := strings.Join(History.Commands, "\n") + "\n"
-			os.WriteFile(wVal, []byte(historyToLines), os.FileMode(0666))
-			return nil
+			return History.WriteToFile(wVal)
 		} else if aVal != "" {
-			err := _isAFile(aVal)
-			if err != nil {
-				return err
-			}
-			file, err := os.OpenFile(aVal, os.O_APPEND|os.O_WRONLY, 0644)
-			if err != nil {
-				return err
-			}
-			defer file.Close()
-			newCommands := History.Commands[History.LastAppended:]
-			if len(newCommands) > 0 {
-				historyToLines := strings.Join(newCommands, "\n") + "\n"
-				_, err = file.WriteString(historyToLines)
-				if err != nil {
-					return err
-				}
-				History.LastAppended += len(newCommands)
-			}
-			return nil
+			return History.AppendToFile(aVal)
 		}
 		History.PrintHistory(stdout, limit)
 		return nil
@@ -1098,6 +1092,34 @@ func (h *HistoryStore) LoadFromBytes(content []byte) {
 			h.AddCommand(line)
 		}
 	}
+}
+
+func (h *HistoryStore) WriteToFile(filePath string) error {
+	historyToLines := strings.Join(h.Commands, "\n") + "\n"
+	return os.WriteFile(filePath, []byte(historyToLines), os.FileMode(0666))
+}
+
+func (h *HistoryStore) AppendToFile(filePath string) error {
+	err := _isAFile(filePath)
+	if err != nil {
+		return err
+	}
+	file, err := os.OpenFile(filePath, os.O_APPEND|os.O_WRONLY, 0644)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	// append commands that haven't been appended yet
+	newCommands := h.Commands[h.LastAppended:]
+	if len(newCommands) > 0 {
+		historyToLines := strings.Join(newCommands, "\n") + "\n"
+		_, err = file.WriteString(historyToLines)
+		if err != nil {
+			return err
+		}
+		h.LastAppended += len(newCommands)
+	}
+	return nil
 }
 func (h *HistoryStore) PrintHistory(out io.Writer, limit int) {
 	start := 0

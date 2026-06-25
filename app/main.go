@@ -1086,6 +1086,7 @@ func (h *HistoryStore) LoadFromBytes(content []byte) {
 			h.AddCommand(line)
 		}
 	}
+	h.LastAppended = len(h.Commands)
 }
 
 func (h *HistoryStore) WriteToFile(filePath string) error {

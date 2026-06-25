@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -419,6 +420,24 @@ func executeCommand(command string, args []string, stdin io.Reader, stdout io.Wr
 
 		}
 		if rVal != "" {
+			fileInfo, err := os.Stat(rVal)
+			if err != nil {
+				return err
+			}
+			if fileInfo.IsDir() {
+				return errors.New("history: " + rVal + ": is a directory")
+			}
+			// add file content to history
+			content, err := os.ReadFile(rVal)
+			if err != nil {
+				return err
+			}
+			lines := strings.Split(strings.TrimRight(string(content), "\n"), "\n")
+			for _, line := range lines {
+				if line != "" {
+					History.AddCommand(line)
+				}
+			}
 			return nil
 		}
 		History.PrintHistory(stdout, limit)

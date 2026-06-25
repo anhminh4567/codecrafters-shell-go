@@ -90,6 +90,13 @@ func init() {
 	maps.Copy(allCommands, commandPathMap)
 	maps.Copy(allCommands, BuiltInAutoCompleteCommandMap)
 	maps.Copy(AutoCompleteCommandMap, allCommands)
+	pathHisFile := os.Getenv("HISTFILE")
+	if pathHisFile != "" && _isAFile(pathHisFile) == nil {
+		content, err := os.ReadFile(pathHisFile)
+		if err == nil {
+			History.LoadFromBytes(content)
+		}
+	}
 }
 
 func main() {
@@ -445,12 +452,7 @@ func executeCommand(command string, args []string, stdin io.Reader, stdout io.Wr
 			if err != nil {
 				return err
 			}
-			lines := strings.Split(strings.TrimRight(string(content), "\n"), "\n")
-			for _, line := range lines {
-				if line != "" {
-					History.AddCommand(line)
-				}
-			}
+			History.LoadFromBytes(content)
 			return nil
 		} else if wVal != "" {
 			historyToLines := strings.Join(History.Commands, "\n") + "\n"
@@ -1087,6 +1089,15 @@ type HistoryStore struct {
 func (h *HistoryStore) AddCommand(command string) {
 	h.Commands = append(h.Commands, command)
 	h.Current = len(h.Commands) // Point beyond the last command (for next UP press)
+}
+
+func (h *HistoryStore) LoadFromBytes(content []byte) {
+	lines := strings.Split(strings.TrimRight(string(content), "\n"), "\n")
+	for _, line := range lines {
+		if line != "" {
+			h.AddCommand(line)
+		}
+	}
 }
 func (h *HistoryStore) PrintHistory(out io.Writer, limit int) {
 	start := 0

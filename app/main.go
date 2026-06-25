@@ -113,13 +113,7 @@ func main() {
 
 func Exit() {
 	if histFile := os.Getenv("HISTFILE"); histFile != "" {
-		if _, err := os.Stat(histFile); err == nil {
-			// file exist, append
-			_ = History.AppendToFile(histFile)
-		} else {
-			// else write or create
-			_ = History.WriteToFile(histFile)
-		}
+		_ = History.AppendToFile(histFile)
 	}
 }
 
@@ -1100,16 +1094,18 @@ func (h *HistoryStore) WriteToFile(filePath string) error {
 }
 
 func (h *HistoryStore) AppendToFile(filePath string) error {
-	err := _isAFile(filePath)
-	if err != nil {
-		return err
+	if fileInfo, err := os.Stat(filePath); err != nil {
+		return h.WriteToFile(filePath)
+	} else if fileInfo.IsDir() {
+		return errors.New(filePath + ": is a directory")
 	}
+
 	file, err := os.OpenFile(filePath, os.O_APPEND|os.O_WRONLY, 0644)
 	if err != nil {
 		return err
 	}
 	defer file.Close()
-	// append commands that haven't been appended yet
+
 	newCommands := h.Commands[h.LastAppended:]
 	if len(newCommands) > 0 {
 		historyToLines := strings.Join(newCommands, "\n") + "\n"

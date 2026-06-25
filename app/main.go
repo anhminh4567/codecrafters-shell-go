@@ -504,7 +504,7 @@ func executeCommand(command string, args []string, stdin io.Reader, stdout io.Wr
 		} else if declareVarToken != "" {
 			varParts := strings.SplitN(declareVarToken, "=", 2)
 			if !VariableStore.Validate(varParts[0]) {
-				fmt.Fprintln(stderr, "declare: `"+declareVarToken+"`: not a valid identifier")
+				fmt.Fprintln(stderr, "declare: `"+declareVarToken+"': not a valid identifier")
 			}
 			VariableStore.Set(varParts[0], varParts[1])
 		}

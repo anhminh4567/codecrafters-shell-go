@@ -478,22 +478,31 @@ func executeCommand(command string, args []string, stdin io.Reader, stdout io.Wr
 	// declare command
 	if strings.HasPrefix(command, DeclareCommand) {
 		pVal := ""
+		declareVarToken := ""
 		for i := 0; i < len(args); i++ {
 			arg := args[i]
+			if strings.Contains(arg, "=") {
+				declareVarToken = arg
+				break
+			}
 			if arg == "-p" {
 				if i+1 < len(args) {
 					pVal = args[i+1]
 					i += 1
 				}
-				continue
+				break
 			}
 		}
 		if pVal != "" {
 			if varVal, ok := VariableStore.Get(pVal); ok {
-				fmt.Fprintln(stdout, varVal)
+				//declare -- foo="bar"
+				fmt.Fprintln(stdout, "declare -- "+pVal+"="+"\""+varVal+"\"")
 			} else {
 				fmt.Fprintln(stdout, "declare: "+pVal+": not found")
 			}
+		} else if declareVarToken != "" {
+			varParts := strings.SplitN(declareVarToken, "=", 2)
+			VariableStore.Set(varParts[0], varParts[1])
 		}
 		return nil
 	}

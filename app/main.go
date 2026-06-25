@@ -127,6 +127,56 @@ func CheckBackgroundJobs() {
 	_ = _printAndDeleteDoneJob(true, os.Stdout)
 }
 
+func expandVariables(tokens []string) []string {
+	expanded := make([]string, 0, len(tokens))
+	for _, token := range tokens {
+		if strings.HasPrefix(token, "$") {
+			expandedToken := expandToken(token)
+			expanded = append(expanded, expandedToken)
+		} else {
+			expanded = append(expanded, token)
+		}
+	}
+	return expanded
+}
+
+func expandToken(token string) string {
+	result := strings.Builder{}
+	i := 0
+	for i < len(token) {
+		if token[i] == '$' {
+			if i+1 < len(token) && token[i+1] == '{' { // ${VAR} format
+				endIdx := strings.Index(token[i:], "}")
+				if endIdx != -1 {
+					varName := token[i+2 : i+endIdx]
+					if value, ok := VariableStore.Get(varName); ok {
+						result.WriteString(value)
+					}
+					i += endIdx + 1
+					continue
+				}
+			} else if i+1 < len(token) { // $VAR format
+				start := i + 1
+				end := start
+				for end < len(token) && (unicode.IsLetter(rune(token[end])) || unicode.IsDigit(rune(token[end])) || token[end] == '_') {
+					end++
+				}
+				if end > start {
+					varName := token[start:end]
+					if value, ok := VariableStore.Get(varName); ok {
+						result.WriteString(value)
+					}
+					i = end
+					continue
+				}
+			}
+		}
+		result.WriteByte(token[i])
+		i++
+	}
+	return result.String()
+}
+
 func Run() {
 	// shit begin
 	input, err := ReadInputs()
@@ -136,6 +186,8 @@ func Run() {
 	if len(tokens) == 0 {
 		return
 	}
+	// expand variables
+	tokens = expandVariables(tokens)
 	// setup pipes
 	pipes := make([][]string, 0)
 	if slices.Contains(tokens, string(PipeCommand)) {

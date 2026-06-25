@@ -517,18 +517,18 @@ func ReadInputs() (string, error) {
 		if err != nil {
 			panic("error reading stdin")
 		}
-		fmt.Fprintf(os.Stderr, "\r\n[DEBUG] n=%d, bytes=%v\r\n", n, buffer[:n])
-		if n == 3 && KeyStroke.IsUpArrow(buffer[:n]) {
-			fmt.Fprintf(os.Stderr, "[DEBUG] UP detected, history len=%d, current=%d\r\n", len(History.Commands), History.Current)
+		//fmt.Fprintf(os.Stderr, "\r\n[DEBUG] n=%d, bytes=%v\r\n", n, buffer[:n])
+
+		// Check for arrow keys (they check their own length)
+		if KeyStroke.IsUpArrow(buffer[:n]) {
 			command, ok := History.MoveUp()
-			//fmt.Fprintf(os.Stderr, "[DEBUG] MoveUp returned: command='%s', ok=%v, new current=%d\r\n", command, ok, History.Current)
 			if ok {
 				strBuilder.Reset()
 				strBuilder.WriteString(command)
 			}
 			_printUserInput(strBuilder.String())
 			continue
-		} else if n == 3 && KeyStroke.IsDownArrow(buffer[:n]) {
+		} else if KeyStroke.IsDownArrow(buffer[:n]) {
 			command, ok := History.MoveDown()
 			if ok {
 				strBuilder.Reset()
@@ -538,202 +538,201 @@ func ReadInputs() (string, error) {
 			continue
 		}
 
-		if n != 1 {
-			continue
-		}
+		// Process each byte read
+		for i := 0; i < n; i++ {
+			stroke := int(buffer[i])
 
-		stroke := int(buffer[0])
+			if KeyStroke.TAB == stroke {
+				curValue := strBuilder.String()
+				if curValue == "" {
+					fmt.Print(ShellSpecialCode.BellChar)
+					IsTabPressed = false
+					_printUserInput(strBuilder.String())
+					continue // skip to next keystroke
+				}
 
-		if KeyStroke.TAB == stroke {
-			curValue := strBuilder.String()
-			if curValue == "" {
-				fmt.Print(ShellSpecialCode.BellChar)
-				IsTabPressed = false
-				_printUserInput(strBuilder.String())
-				continue // skip to next keystroke
-			}
+				lastSpaceIdx := strings.LastIndex(curValue, string(SPACE))
+				isCommandCompletion := lastSpaceIdx == -1
 
-			lastSpaceIdx := strings.LastIndex(curValue, string(SPACE))
-			isCommandCompletion := lastSpaceIdx == -1
-
-			if !isCommandCompletion {
-				firstSpaceIdx := strings.Index(curValue, string(SPACE))
-				command := curValue[:firstSpaceIdx]
-				// Completion registry match -> not a file match -> a script complete match
-				if script, ok := CompletionRegistry[command]; ok {
-					curWord := curValue[lastSpaceIdx+1:]
-					prevSpaceIdx := strings.LastIndex(curValue[:lastSpaceIdx], string(SPACE))
-					var prevWord string
-					if prevSpaceIdx == -1 {
-						prevWord = command
-					} else {
-						prevWord = curValue[prevSpaceIdx+1 : lastSpaceIdx]
-					}
-					cmd := exec.Command(script, command, curWord, prevWord)
-					COMP_ENVs := []string{
-						"COMP_LINE=" + curValue,
-						"COMP_POINT=" + strconv.Itoa(len(curValue)),
-					}
-					cmd.Env = append(os.Environ(), COMP_ENVs...)
-					result, err := cmd.Output()
-					trimmed := strings.TrimRight(string(result), "\n")
-					if err != nil || trimmed == "" {
-						fmt.Print(ShellSpecialCode.BellChar)
-						_printUserInput(strBuilder.String())
-						continue
-					}
-					matches := strings.Split(trimmed, "\n")
-					if len(matches) == 0 {
-						fmt.Print(ShellSpecialCode.BellChar)
-						_printUserInput(strBuilder.String())
-						IsTabPressed = false
-					} else if len(matches) == 1 {
-						strBuilder.Reset()
-						strBuilder.WriteString(curValue[:lastSpaceIdx+1] + trimmed + string(SPACE))
-						_printUserInput(strBuilder.String())
-						IsTabPressed = false
-					} else if len(matches) > 1 {
-						slices.SortFunc(matches, strings.Compare)
-						// select common prefix
-						cp := LCP(matches)
-						if len(cp) > len(curWord) {
-							strBuilder.WriteString(string(cp[len(curWord):]))
+				if !isCommandCompletion {
+					firstSpaceIdx := strings.Index(curValue, string(SPACE))
+					command := curValue[:firstSpaceIdx]
+					// Completion registry match -> not a file match -> a script complete match
+					if script, ok := CompletionRegistry[command]; ok {
+						curWord := curValue[lastSpaceIdx+1:]
+						prevSpaceIdx := strings.LastIndex(curValue[:lastSpaceIdx], string(SPACE))
+						var prevWord string
+						if prevSpaceIdx == -1 {
+							prevWord = command
+						} else {
+							prevWord = curValue[prevSpaceIdx+1 : lastSpaceIdx]
+						}
+						cmd := exec.Command(script, command, curWord, prevWord)
+						COMP_ENVs := []string{
+							"COMP_LINE=" + curValue,
+							"COMP_POINT=" + strconv.Itoa(len(curValue)),
+						}
+						cmd.Env = append(os.Environ(), COMP_ENVs...)
+						result, err := cmd.Output()
+						trimmed := strings.TrimRight(string(result), "\n")
+						if err != nil || trimmed == "" {
+							fmt.Print(ShellSpecialCode.BellChar)
 							_printUserInput(strBuilder.String())
 							continue
 						}
-						if !IsTabPressed {
+						matches := strings.Split(trimmed, "\n")
+						if len(matches) == 0 {
 							fmt.Print(ShellSpecialCode.BellChar)
 							_printUserInput(strBuilder.String())
-							IsTabPressed = true
-						} else {
-							fmt.Print("\r\n" + strings.Join(matches, "  "))
+							IsTabPressed = false
+						} else if len(matches) == 1 {
+							strBuilder.Reset()
+							strBuilder.WriteString(curValue[:lastSpaceIdx+1] + trimmed + string(SPACE))
+							_printUserInput(strBuilder.String())
+							IsTabPressed = false
+						} else if len(matches) > 1 {
+							slices.SortFunc(matches, strings.Compare)
+							// select common prefix
+							cp := LCP(matches)
+							if len(cp) > len(curWord) {
+								strBuilder.WriteString(string(cp[len(curWord):]))
+								_printUserInput(strBuilder.String())
+								continue
+							}
+							if !IsTabPressed {
+								fmt.Print(ShellSpecialCode.BellChar)
+								_printUserInput(strBuilder.String())
+								IsTabPressed = true
+							} else {
+								fmt.Print("\r\n" + strings.Join(matches, "  "))
+								fmt.Print("\r\n")
+								_printUserInput(strBuilder.String())
+								IsTabPressed = false
+							}
+						}
+						continue
+					}
+					// File path auto complete if the command is not in the Completer map
+					fileMatches := make([]string, 0, 4)
+					pathSegment := curValue[lastSpaceIdx+1:]
+					var pathPrefix string
+					lastSlashIdxFromPath := strings.LastIndex(pathSegment, string(os.PathSeparator))
+					lookupPath := "."
+					if lastSlashIdxFromPath != -1 {
+						lookupPath = filepath.Join(lookupPath, pathSegment[:lastSlashIdxFromPath])
+						pathPrefix = pathSegment[lastSlashIdxFromPath+1:]
+					} else {
+						pathPrefix = pathSegment
+					}
+					entries, _ := os.ReadDir(lookupPath)
+					//fmt.Println("DEBUG: entries=", entries)
+					for _, entry := range entries {
+						if strings.HasPrefix(strings.ToLower(entry.Name()), strings.ToLower(pathPrefix)) {
+							if entry.IsDir() {
+								fileMatches = append(fileMatches, entry.Name()+string(os.PathSeparator))
+							} else {
+								fileMatches = append(fileMatches, entry.Name())
+							}
+						}
+					}
+					//fmt.Println("DEBUG: matches=", fileMatches)
+					if len(fileMatches) == 0 {
+						fmt.Print(ShellSpecialCode.BellChar)
+						_printUserInput(strBuilder.String())
+						IsTabPressed = false
+					} else if len(fileMatches) == 1 {
+						strBuilder.Reset()
+						// from start to the last space + the path to the last slash + the matched file + space
+						newString := curValue[:lastSpaceIdx+1] + pathSegment[:lastSlashIdxFromPath+1] + fileMatches[0]
+						if !strings.HasSuffix(newString, string(os.PathSeparator)) {
+							newString += string(SPACE)
+						}
+						strBuilder.WriteString(newString)
+						_printUserInput(strBuilder.String())
+						isCommandCompletion = false
+					} else if len(fileMatches) > 1 {
+						slices.SortFunc(fileMatches, strings.Compare)
+						// select common prefix
+						commonPrefix := LCP(fileMatches)
+						if len(commonPrefix) > len(pathPrefix) {
+							strBuilder.WriteString(string(commonPrefix[len(pathPrefix):]))
+							_printUserInput(strBuilder.String())
+							continue
+						}
+						if IsTabPressed {
+							fmt.Print("\r\n" + strings.Join(fileMatches, "  "))
 							fmt.Print("\r\n")
 							_printUserInput(strBuilder.String())
 							IsTabPressed = false
+						} else {
+							fmt.Print(ShellSpecialCode.BellChar)
+							_printUserInput(strBuilder.String())
+							IsTabPressed = true
 						}
 					}
 					continue
 				}
-				// File path auto complete if the command is not in the Completer map
-				fileMatches := make([]string, 0, 4)
-				pathSegment := curValue[lastSpaceIdx+1:]
-				var pathPrefix string
-				lastSlashIdxFromPath := strings.LastIndex(pathSegment, string(os.PathSeparator))
-				lookupPath := "."
-				if lastSlashIdxFromPath != -1 {
-					lookupPath = filepath.Join(lookupPath, pathSegment[:lastSlashIdxFromPath])
-					pathPrefix = pathSegment[lastSlashIdxFromPath+1:]
-				} else {
-					pathPrefix = pathSegment
-				}
-				entries, _ := os.ReadDir(lookupPath)
-				//fmt.Println("DEBUG: entries=", entries)
-				for _, entry := range entries {
-					if strings.HasPrefix(strings.ToLower(entry.Name()), strings.ToLower(pathPrefix)) {
-						if entry.IsDir() {
-							fileMatches = append(fileMatches, entry.Name()+string(os.PathSeparator))
-						} else {
-							fileMatches = append(fileMatches, entry.Name())
-						}
+				// original stuff
+				var matches = make([]string, 0, 8)
+				for command, _ := range AutoCompleteCommandMap {
+					if strings.HasPrefix(strings.ToLower(command), strings.ToLower(curValue)) {
+						matches = append(matches, command)
 					}
 				}
-				//fmt.Println("DEBUG: matches=", fileMatches)
-				if len(fileMatches) == 0 {
+
+				if len(matches) == 0 {
 					fmt.Print(ShellSpecialCode.BellChar)
-					_printUserInput(strBuilder.String())
 					IsTabPressed = false
-				} else if len(fileMatches) == 1 {
-					strBuilder.Reset()
-					// from start to the last space + the path to the last slash + the matched file + space
-					newString := curValue[:lastSpaceIdx+1] + pathSegment[:lastSlashIdxFromPath+1] + fileMatches[0]
-					if !strings.HasSuffix(newString, string(os.PathSeparator)) {
-						newString += string(SPACE)
-					}
-					strBuilder.WriteString(newString)
 					_printUserInput(strBuilder.String())
-					isCommandCompletion = false
-				} else if len(fileMatches) > 1 {
-					slices.SortFunc(fileMatches, strings.Compare)
+				}
+				if len(matches) == 1 {
+					strBuilder.Reset()
+					strBuilder.WriteString(matches[0] + string(SPACE))
+					IsTabPressed = false
+					_printUserInput(strBuilder.String())
+				}
+				if len(matches) > 1 {
+					slices.SortFunc(matches, strings.Compare)
 					// select common prefix
-					commonPrefix := LCP(fileMatches)
-					if len(commonPrefix) > len(pathPrefix) {
-						strBuilder.WriteString(string(commonPrefix[len(pathPrefix):]))
+					commonPrefix := LCP(matches)
+					if len(commonPrefix) > len(curValue) {
+						strBuilder.WriteString(string(commonPrefix[len(curValue):]))
 						_printUserInput(strBuilder.String())
 						continue
 					}
 					if IsTabPressed {
-						fmt.Print("\r\n" + strings.Join(fileMatches, "  "))
+						slices.SortFunc(matches, strings.Compare)
+						fmt.Print("\r\n" + strings.Join(matches, "  "))
 						fmt.Print("\r\n")
 						_printUserInput(strBuilder.String())
 						IsTabPressed = false
 					} else {
 						fmt.Print(ShellSpecialCode.BellChar)
+						//_printUserInput(ShellSpecialCode.BellChar)
 						_printUserInput(strBuilder.String())
 						IsTabPressed = true
 					}
 				}
-				continue
-			}
-			// original stuff
-			var matches = make([]string, 0, 8)
-			for command, _ := range AutoCompleteCommandMap {
-				if strings.HasPrefix(strings.ToLower(command), strings.ToLower(curValue)) {
-					matches = append(matches, command)
-				}
-			}
-
-			if len(matches) == 0 {
-				fmt.Print(ShellSpecialCode.BellChar)
-				IsTabPressed = false
-				_printUserInput(strBuilder.String())
-			}
-			if len(matches) == 1 {
+			} else if KeyStroke.ENTER == stroke {
+				// flush buffer and return
+				fmt.Print("\r\n")
+				return strBuilder.String(), nil
+			} else if KeyStroke.BACKSPACE == stroke || KeyStroke.BACKSPACE_LEGACY == stroke {
+				// remove last char in builder
+				curStr := strBuilder.String()
 				strBuilder.Reset()
-				strBuilder.WriteString(matches[0] + string(SPACE))
+				if len(curStr) != 0 {
+					strBuilder.WriteString(curStr[:len(curStr)-1])
+				}
+				_printUserInput(strBuilder.String())
+			} else if KeyStroke.CTRL_C == stroke {
+				os.Exit(0)
+			} else {
+				strBuilder.WriteByte(buffer[i])
 				IsTabPressed = false
 				_printUserInput(strBuilder.String())
 			}
-			if len(matches) > 1 {
-				slices.SortFunc(matches, strings.Compare)
-				// select common prefix
-				commonPrefix := LCP(matches)
-				if len(commonPrefix) > len(curValue) {
-					strBuilder.WriteString(string(commonPrefix[len(curValue):]))
-					_printUserInput(strBuilder.String())
-					continue
-				}
-				if IsTabPressed {
-					slices.SortFunc(matches, strings.Compare)
-					fmt.Print("\r\n" + strings.Join(matches, "  "))
-					fmt.Print("\r\n")
-					_printUserInput(strBuilder.String())
-					IsTabPressed = false
-				} else {
-					fmt.Print(ShellSpecialCode.BellChar)
-					//_printUserInput(ShellSpecialCode.BellChar)
-					_printUserInput(strBuilder.String())
-					IsTabPressed = true
-				}
-			}
-		} else if KeyStroke.ENTER == stroke {
-			// flush buffer and return
-			fmt.Print("\r\n")
-			return strBuilder.String(), nil
-		} else if KeyStroke.BACKSPACE == stroke || KeyStroke.BACKSPACE_LEGACY == stroke {
-			// remove last char in builder
-			curStr := strBuilder.String()
-			strBuilder.Reset()
-			if len(curStr) != 0 {
-				strBuilder.WriteString(curStr[:len(curStr)-1])
-			}
-			_printUserInput(strBuilder.String())
-		} else if KeyStroke.CTRL_C == stroke {
-			os.Exit(0)
-		} else {
-			strBuilder.WriteByte(buffer[0])
-			IsTabPressed = false
-			_printUserInput(strBuilder.String())
-		}
+		} // end for loop over bytes
 	}
 }
 

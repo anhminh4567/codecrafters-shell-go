@@ -1038,5 +1038,6 @@ func (h *HistoryStore) MoveDown() (string, bool) {
 		return h.Commands[h.Current], true
 	}
 	// return empty string to clear the prompt
-	return " ", true
+	//return "", true
+	return h.Commands[h.Current], true
 }

@@ -400,12 +400,26 @@ func executeCommand(command string, args []string, stdin io.Reader, stdout io.Wr
 	// history command
 	if strings.HasPrefix(command, HistoryCommand) {
 		var limit = -1
+		rVal := ""
 		if len(args) > 0 {
-			limitArgs := args[0]
-			limit, err = strconv.Atoi(limitArgs)
-			if err != nil {
-				return err
+			for i := 0; i < len(args); i++ {
+				arg := args[i]
+				if arg == "-r" {
+					if i+1 < len(args) {
+						rVal = args[i+1]
+						i += 1
+					}
+					continue
+				}
+				limit, err = strconv.Atoi(arg)
+				if err != nil {
+					return err
+				}
 			}
+
+		}
+		if rVal != "" {
+			return nil
 		}
 		History.PrintHistory(stdout, limit)
 		return nil

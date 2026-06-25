@@ -132,7 +132,9 @@ func expandVariables(tokens []string) []string {
 	for _, token := range tokens {
 		if strings.Contains(token, "$") {
 			expandedToken := expandToken(token)
-			expanded = append(expanded, expandedToken)
+			if expandedToken != "" {
+				expanded = append(expanded, expandedToken)
+			}
 		} else {
 			expanded = append(expanded, token)
 		}

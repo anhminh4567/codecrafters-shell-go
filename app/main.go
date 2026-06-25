@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/codecrafters-io/shell-starter-go/app/KeyStroke"
 	"github.com/codecrafters-io/shell-starter-go/app/ShellSpecialCode"
@@ -502,6 +503,9 @@ func executeCommand(command string, args []string, stdin io.Reader, stdout io.Wr
 			}
 		} else if declareVarToken != "" {
 			varParts := strings.SplitN(declareVarToken, "=", 2)
+			if !VariableStore.Validate(varParts[0]) {
+				fmt.Fprintln(stderr, "declare: `"+declareVarToken+"`: not a valid identifier")
+			}
 			VariableStore.Set(varParts[0], varParts[1])
 		}
 		return nil
@@ -1204,4 +1208,17 @@ func (d *DeclareStore) Get(key string) (string, bool) {
 }
 func (d *DeclareStore) Delete(key string) {
 	delete(d.Variables, key)
+}
+
+var InvalidChars = []rune{' ', '\t', '\n', '!', '@', '#', '$', '%', '^', '&', '*', '(', ')', '-', '+', '=', '{', '}', '[', ']', '|', '\\', ':', ';', '"', '\'', '<', '>', ',', '.', '?', '/', '`'}
+
+func (d *DeclareStore) Validate(key string) bool {
+	if len(key) == 0 {
+		return false
+	}
+	firstChar := key[0]
+	if unicode.IsDigit(rune(firstChar)) || slices.Contains(InvalidChars, rune(firstChar)) {
+		return false
+	}
+	return true
 }

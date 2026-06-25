@@ -102,7 +102,6 @@ func init() {
 func main() {
 	//isNotBreak := true
 	defer ResetStd()
-	defer Exit()
 	for {
 		ResetStd()
 		Run()
@@ -111,10 +110,11 @@ func main() {
 
 }
 
-func Exit() {
+func Exit(code int) {
 	if histFile := os.Getenv("HISTFILE"); histFile != "" {
 		_ = History.AppendToFile(histFile)
 	}
+	os.Exit(code)
 }
 
 func CheckBackgroundJobs() {
@@ -350,7 +350,7 @@ func nextJobID() int {
 func executeCommand(command string, args []string, stdin io.Reader, stdout io.Writer, stderr io.Writer) error {
 	var err error
 	if strings.EqualFold(command, ExitCommand) {
-		os.Exit(0)
+		Exit(0)
 	}
 	// echo command
 	if strings.HasPrefix(command, EchoCommand) {
@@ -797,7 +797,7 @@ func ReadInputs() (string, error) {
 				}
 				_printUserInput(strBuilder.String())
 			} else if KeyStroke.CTRL_C == stroke {
-				os.Exit(0)
+				Exit(0)
 			} else {
 				strBuilder.WriteByte(buffer[i])
 				IsTabPressed = false

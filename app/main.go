@@ -57,7 +57,8 @@ var Slash = '\\'
 var CompleteCommand = "complete"
 var JobsCommand = "jobs"
 var HistoryCommand = "history"
-var BuiltInCommands = []string{ExitCommand, EchoCommand, TypeCommand, PwdCommand, CdCommand, CompleteCommand, JobsCommand, HistoryCommand}
+var DeclareCommand = "declare"
+var BuiltInCommands = []string{ExitCommand, EchoCommand, TypeCommand, PwdCommand, CdCommand, CompleteCommand, JobsCommand, HistoryCommand, DeclareCommand}
 var BuiltInAutoCompleteCommandMap = map[string]string{
 	"echo":     EchoCommand + string(SPACE),
 	"exit":     ExitCommand + string(SPACE),
@@ -67,6 +68,7 @@ var BuiltInAutoCompleteCommandMap = map[string]string{
 	"complete": CompleteCommand + string(SPACE),
 	"jobs":     JobsCommand + string(SPACE),
 	"history":  HistoryCommand + string(SPACE),
+	"declare":  DeclareCommand + string(SPACE),
 }
 var AutoCompleteCommandMap = make(map[string]string)
 var CompletionRegistry = make(map[string]string) // command -> script path
@@ -470,7 +472,10 @@ func executeCommand(command string, args []string, stdin io.Reader, stdout io.Wr
 		History.PrintHistory(stdout, limit)
 		return nil
 	}
-
+	// declare command
+	if strings.HasPrefix(command, DeclareCommand) {
+		return nil
+	}
 	// type command
 	if strings.HasPrefix(command, TypeCommand) {
 		tobeCheckCommand := args[0]

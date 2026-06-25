@@ -403,6 +403,7 @@ func executeCommand(command string, args []string, stdin io.Reader, stdout io.Wr
 		var limit = -1
 		rVal := ""
 		wVal := ""
+		aVal := ""
 		if len(args) > 0 {
 			for i := 0; i < len(args); i++ {
 				arg := args[i]
@@ -416,6 +417,13 @@ func executeCommand(command string, args []string, stdin io.Reader, stdout io.Wr
 				if arg == "-w" {
 					if i+1 < len(args) {
 						wVal = args[i+1]
+						i += 1
+					}
+					continue
+				}
+				if arg == "-a" {
+					if i+1 < len(args) {
+						aVal = args[i+1]
 						i += 1
 					}
 					continue
@@ -447,6 +455,22 @@ func executeCommand(command string, args []string, stdin io.Reader, stdout io.Wr
 		} else if wVal != "" {
 			historyToLines := strings.Join(History.Commands, "\n") + "\n"
 			os.WriteFile(wVal, []byte(historyToLines), os.FileMode(0666))
+			return nil
+		} else if aVal != "" {
+			err := _isAFile(aVal)
+			if err != nil {
+				return err
+			}
+			file, err := os.OpenFile(aVal, os.O_APPEND|os.O_WRONLY, 0644)
+			if err != nil {
+				return err
+			}
+			defer file.Close()
+			historyToLines := strings.Join(History.Commands, "\n") + "\n"
+			_, err = file.WriteString(historyToLines)
+			if err != nil {
+				return err
+			}
 			return nil
 		}
 		History.PrintHistory(stdout, limit)
